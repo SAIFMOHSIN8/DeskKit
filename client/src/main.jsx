@@ -1,0 +1,234 @@
+import React, { useEffect, useState } from 'react'
+import { createRoot } from 'react-dom/client'
+import seed from '../../shared/catalog.json'
+import { arabic, localizeProduct } from './arabic.js'
+import './style.css'
+
+const categories = ['Monitors', 'Keyboards', 'Mice', 'Desk Accessories', 'Connectivity']
+const group = (items, vendor) => Object.groupBy(items, vendor)
+const sorted = products => [...products].sort((a, b) => {
+  const rank = product => seed.findIndex(row => row.sku === product.sku)
+  const left = rank(a), right = rank(b)
+  return (left < 0 ? -1 : left) - (right < 0 ? -1 : right) || b.id - a.id
+})
+const go = page => { location.hash = page === 'shop' ? '' : page }
+const arabicDigits = '٠١٢٣٤٥٦٧٨٩۰۱۲۳۴۵۶۷۸۹'
+const normalizePhone = value => {
+  const phone = value.replace(/[٠-٩۰-۹]/g, digit => String(arabicDigits.indexOf(digit) % 10))
+    .replace(/[\s()-]/g, '')
+  return /^[0-9]{8}$/.test(phone) ? '+968' + phone : phone
+}
+
+async function api(path, payload) {
+  let response
+  try {
+    response = await fetch('/api/' + path, payload === undefined ? {} : {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    })
+  } catch {
+    throw new Error('DeskKit could not reach the server. Try again shortly.')
+  }
+  const result = await response.json().catch(() => null)
+  if (!response.ok || (response.status !== 204 && result === null)) {
+    throw new Error(result?.message ?? 'DeskKit could not reach the server. Try again shortly.')
+  }
+  return result
+}
+
+function ProductImage({ product, category = product.category }) {
+  return <div className="product-image"><img key={product.imageUrl} src={product.imageUrl} alt={product.name} loading="lazy"
+    onError={event => { event.currentTarget.hidden = true }} /><span>{category}</span></div>
+}
+
+function App() {
+  const [language, setLanguage] = useState(() => localStorage.getItem('deskkit-language') === 'ar' ? 'ar' : 'en')
+  const rtl = language === 'ar'
+  const t = label => rtl ? arabic[label] ?? label : label
+  const money = value => rtl ? Number(value).toFixed(3) + ' ر.ع.' : 'OMR ' + Number(value).toFixed(3)
+  const backArrow = rtl ? '→' : '←'
+  const productText = product => localizeProduct(product, language)
+  const receiptProductName = item => {
+    const original = seed.find(row => row.name === item.productName && row.vendorName === item.vendorName)
+    return original ? productText(original).name : item.productName
+  }
+  const [page, setPage] = useState(location.hash.slice(1) || 'shop')
+  const [products, setProducts] = useState([])
+  const [preview, setPreview] = useState(false)
+  const [cart, setCart] = useState(() => {
+    try { return JSON.parse(localStorage.getItem('deskkit-cart-skus')) ?? {} }
+    catch { return {} }
+  })
+  const [filter, setFilter] = useState('All products')
+  const [search, setSearch] = useState('')
+  const [receipt, setReceipt] = useState(null)
+  const [vendor, setVendor] = useState(null)
+  const [sellerItems, setSellerItems] = useState([])
+  const [notice, setNotice] = useState('')
+  const [error, setError] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [imageUrl, setImageUrl] = useState('')
+  const [phone, setPhone] = useState('+968')
+
+  const loadCatalog = () => api('products').then(rows => {
+    setProducts(sorted(rows)); setPreview(false)
+  }).catch(() => { setProducts(seed); setPreview(true) })
+
+  useEffect(() => {
+    const update = () => { setPage(location.hash.slice(1) || 'shop'); setError(''); window.scrollTo(0, 0) }
+    window.addEventListener('hashchange', update)
+    void loadCatalog()
+    api('vendors/me').then(setVendor).catch(() => {})
+    return () => window.removeEventListener('hashchange', update)
+  }, [])
+  useEffect(() => {
+    document.documentElement.lang = language
+    document.documentElement.dir = rtl ? 'rtl' : 'ltr'
+    document.title = rtl ? 'ديسك كِت · اختيارات أفضل لمكتبك' : 'DeskKit · Better gear for your desk'
+    localStorage.setItem('deskkit-language', language)
+  }, [language, rtl])
+  useEffect(() => { localStorage.setItem('deskkit-cart-skus', JSON.stringify(cart)) }, [cart])
+  useEffect(() => {
+    if (page === 'seller' && vendor) api('vendors/products').then(setSellerItems).catch(e => setError(e.message))
+  }, [page, vendor])
+  useEffect(() => {
+    if (!notice) return undefined
+    const timeout = setTimeout(() => setNotice(''), 2400)
+    return () => clearTimeout(timeout)
+  }, [notice])
+
+  const items = products.filter(product => cart[product.sku]).map(product => ({ ...productText(product), quantity: cart[product.sku] }))
+  const count = items.reduce((sum, item) => sum + item.quantity, 0)
+  const total = items.reduce((sum, item) => sum + item.quantity * item.price, 0)
+  const visible = products.filter(product => (filter === 'All products' || product.category === filter) &&
+    [product.name, product.vendorName, product.category, product.description, productText(product).name,
+      productText(product).description, t(product.category)].join(' ').toLowerCase().includes(search.trim().toLowerCase()))
+
+  function changeQuantity(id, amount) {
+    setCart(previous => {
+      const next = { ...previous }
+      const quantity = Math.min(20, (next[id] || 0) + amount)
+      if (quantity > 0) next[id] = quantity
+      else delete next[id]
+      return next
+    })
+  }
+
+  async function submit(event, action, onSuccess, transform = data => data) {
+    event.preventDefault()
+    if (busy) return
+    setBusy(true); setError('')
+    try { await onSuccess(await api(action, transform(Object.fromEntries(new FormData(event.currentTarget))))) }
+    catch (problem) { setError(problem.message) }
+    finally { setBusy(false) }
+  }
+
+  const errorMessage = error && <p className="error" role="alert">{rtl ? arabic[error] ?? arabic['Review your details and try again.'] : error}</p>
+  const orderItems = <div className="groups">{Object.entries(group(items, item => item.vendorName)).map(([name, rows]) =>
+    <section className="vendor-group" key={name}><h2><bdi>{name}</bdi></h2>{rows.map(item => <div className="cart-line" key={item.id}>
+      <ProductImage product={item} category={t(item.category)} /><div><strong dir="auto">{item.name}</strong><div className="muted">{money(item.price)}</div>
+      <div className="qty"><button aria-label={t('Decrease quantity') + ' – ' + item.name} onClick={() => changeQuantity(item.sku, -1)}>−</button>
+        <span aria-label={t('Quantity')}>{item.quantity}</span>
+        <button aria-label={t('Increase quantity') + ' – ' + item.name} disabled={item.quantity >= 20} onClick={() => changeQuantity(item.sku, 1)}>+</button>
+        <button className="remove" onClick={() => changeQuantity(item.sku, -item.quantity)}>{t('Remove')}</button>
+      </div></div><strong>{money(item.price * item.quantity)}</strong></div>)}</section>)}</div>
+  const summary = <aside className="panel summary"><h2>{t('Order summary')}</h2>
+    <p><span>{rtl ? t('Items in cart') + ' ' + count : count + (count === 1 ? ' item' : ' items')}</span><strong>{money(total)}</strong></p>
+    <p><span>{t('Payment')}</span><span>{t('Cash on delivery')}</span></p><p className="due"><strong>{t('Total due')}</strong><strong>{money(total)}</strong></p>
+    {page === 'cart' && <a className="primary wide" href="#checkout">{t('Place order')} <span>{rtl ? '←' : '→'}</span></a>}
+  </aside>
+
+  return <>
+    <header><div className="shell header">
+      <a className="brand" href="#"><span className="mark" aria-hidden="true">D</span>DeskKit<span className="brand-dot">.</span></a>
+      <nav><a href={vendor ? '#seller' : '#register'}>{t(vendor ? 'Seller dashboard' : 'Sell on DeskKit')}</a>
+        <div className="language-switch" role="group" aria-label={t('Website language')} dir="ltr">
+          <button type="button" lang="en" aria-pressed={!rtl} onClick={() => setLanguage('en')}>English</button>
+          <button type="button" lang="ar" aria-pressed={rtl} onClick={() => setLanguage('ar')}>عربي</button>
+        </div>
+        <a className="cart-link" href="#cart">{t('Cart')} <span>{count}</span></a></nav>
+    </div></header>
+    <main className="shell">
+      {page === 'shop' && <>
+        <section className="hero">
+          <div><h1>{t('Better gear for')}<br />{t('your desk.')}</h1><p>{t('Monitors, mechanical keyboards and everyday desk essentials from independent sellers.')}</p>
+            <a href="#catalog" onClick={event => { event.preventDefault(); document.getElementById('catalog').scrollIntoView({ behavior: 'smooth' }) }} className="primary">{t('Shop the catalog')} <span>↓</span></a></div>
+          <img className="hero-image" src="/products/hero.jpg" alt={t('An understated workspace with a monitor and keyboard')} onError={event => { event.currentTarget.hidden = true }} />
+        </section>
+        {preview && <p className="preview" role="status">{t('Catalog preview. Connect the DeskKit server to place an order.')}</p>}
+        <section id="catalog" className="catalog">
+          <div className="section-top"><h2>{t('Shop the catalog')}</h2><input aria-label={t('Search products')} placeholder={t('Search gear…')} value={search} onChange={e => setSearch(e.target.value)} /></div>
+          <div className="filters" aria-label={t('Product categories')}>{['All products', ...categories].map(category =>
+            <button key={category} aria-pressed={filter === category} onClick={() => setFilter(category)}>{t(category)}</button>)}</div>
+          {visible.length === 0 && <p className="muted">{t('No products found.')}</p>}
+          <div className="grid">{visible.map(productText).map(product => <article className="card" key={product.id}>
+            <ProductImage product={product} category={t(product.category)} /><div className="card-body"><h3 dir="auto">{product.name}</h3>
+              <div className="seller">{t('Sold by')} <bdi>{product.vendorName}</bdi></div><p dir="auto">{product.description}</p>
+              <div className="card-actions"><strong>{money(product.price)}</strong>
+                <button disabled={cart[product.sku] >= 20} onClick={() => { changeQuantity(product.sku, 1); setNotice('Added to cart') }}>{t(cart[product.sku] >= 20 ? 'Limit reached' : 'Add to cart')}</button>
+              </div></div></article>)}</div>
+        </section>
+      </>}
+      {page === 'cart' && <section className="inner"><a className="back" href="#">{backArrow} {t('Continue shopping')}</a><h1>{t('Your cart')}</h1>
+        {items.length ? <div className="columns">{orderItems}{summary}</div> : <p>{t('Your cart is empty.')} <a href="#">{t('Browse the catalog')}</a>.</p>}</section>}
+      {page === 'checkout' && <section className="inner"><a className="back" href="#cart">{backArrow} {t('Back to cart')}</a><h1>{t('Confirm your order')}</h1>
+        {items.length ? <div className="columns"><form className="panel form" onSubmit={event => submit(event, 'orders', result => {
+          setReceipt(result); setCart({}); go('confirmation')
+        }, data => ({ phone: normalizePhone(data.phone), items: items.map(item => ({ productId: item.id, quantity: item.quantity })) }))}>
+          <label>{t('Phone number')}<input type="tel" name="phone" dir="ltr" required maxLength="32" autoComplete="tel" aria-describedby="phone-help" value={phone} onChange={e => setPhone(e.target.value)} /></label>
+          <p id="phone-help" className="muted">{t('We’ll use this number to contact you about your order and delivery.')}</p>
+          {errorMessage}<button className="primary wide" disabled={busy || preview}>{t(busy ? 'Confirming order…' : 'Confirm order')}</button>
+          {preview && <p className="muted">{t('Connect the DeskKit server to place an order.')}</p>}
+        </form>{summary}</div> : <p>{t('Your cart is empty.')} <a href="#">{t('Browse the catalog')}</a>.</p>}</section>}
+      {page === 'confirmation' && <section className="inner narrow"><div className="panel receipt">
+        <h1>{t(receipt ? 'Order confirmed' : 'Order confirmation')}</h1>
+        {receipt ? <><p>{t('Order')} <strong><bdi>#{receipt.orderId}</bdi></strong></p><p>{t('A DeskKit representative will contact you shortly to review your order, share your receipt, and arrange delivery.')}</p>
+          {Object.entries(group(receipt.items, item => item.vendorName)).map(([name, rows]) => <div className="receipt-group" key={name}><strong><bdi>{name}</bdi></strong>
+            {rows.map(item => <p key={item.productName}><span>{item.quantity} × <bdi>{receiptProductName(item)}</bdi></span> <strong>{money(item.quantity * item.unitPrice)}</strong></p>)}</div>)}
+          <p className="due">{t('Total due on delivery')} <strong>{money(receipt.total)}</strong></p></> : <p>{t('Place an order to view your receipt.')}</p>}
+        <a className="primary" href="#">{t('Continue shopping')}</a>
+      </div></section>}
+      {(page === 'register' || page === 'login') && <section className="inner narrow">
+        <h1>{t(page === 'register' ? 'Sell on DeskKit' : 'Vendor sign in')}</h1>
+        <form key={page} className="panel form" onSubmit={event => submit(event, 'vendors/' + page, result => { setVendor(result); go('seller') })}>
+          {page === 'register' && <label>{t('Store name')}<input name="storeName" required maxLength="80" /></label>}
+          <label>{t('Email')}<input name="email" type="email" dir="ltr" required autoComplete="email" /></label>
+          <label>{t('Password')}<input name="password" type="password" dir="ltr" required minLength="8" maxLength="128" autoComplete={page === 'register' ? 'new-password' : 'current-password'} />
+            {page === 'register' && <small>{t('Use 8 or more characters with uppercase, lowercase, a number and a symbol.')}</small>}</label>
+          {errorMessage}<button className="primary wide" disabled={busy}>{t(page === 'register' ? 'Create store' : 'Sign in')}</button>
+          <a href={page === 'register' ? '#login' : '#register'}>{t(page === 'register' ? 'Already a seller? Sign in' : 'Create a vendor account')}</a>
+        </form>
+      </section>}
+      {page === 'seller' && <section className="inner"><div className="section-top"><div><p className="muted"><bdi>{vendor?.storeName}</bdi></p><h1>{t('My products')}</h1></div>
+        {vendor && <div className="seller-actions"><a className="primary" href="#publish">{t('Add product')}</a><button onClick={async () => {
+          try { await api('vendors/logout', {}); setVendor(null); setSellerItems([]); go('shop') }
+          catch (problem) { setError(problem.message) }
+        }}>{t('Sign out')}</button></div>}</div>
+        {errorMessage}
+        {!vendor ? <p><a href="#login">{t('Sign in to manage your products.')}</a></p> :
+          sellerItems.length ? <div className="grid">{sellerItems.map(productText).map(product => <article className="card" key={product.id}><ProductImage product={product} category={t(product.category)} />
+            <div className="card-body"><h3 dir="auto">{product.name}</h3><p dir="auto">{product.description}</p><strong>{money(product.price)}</strong></div></article>)}</div> :
+            <p>{t('Your catalog is empty.')} <a href="#publish">{t('Add your first product')}</a>.</p>}
+      </section>}
+      {page === 'publish' && <section className="inner narrow"><a className="back" href="#seller">{backArrow} {t('My products')}</a><h1>{t('Add a product')}</h1>
+        {!vendor ? <p><a href="#login">{t('Sign in to publish a product.')}</a></p> :
+          <form className="panel form" onSubmit={event => submit(event, 'vendors/products', async () => {
+            await loadCatalog(); setImageUrl(''); setNotice('Product published'); go('seller')
+          }, data => ({ ...data, price: Number(data.price) }))}>
+            <label>{t('Product name')}<input name="name" required maxLength="100" /></label>
+            <label>{t('Category')}<select name="category" required>{categories.map(category => <option key={category} value={category}>{t(category)}</option>)}</select></label>
+            <label>{t('Description')}<textarea name="description" required maxLength="500" /></label>
+            <label>{t('Price in OMR')}<input name="price" type="number" step="0.001" min="0.001" max="99999" required /></label>
+            <label>{t('Image URL')}<input name="imageUrl" type="url" dir="ltr" required maxLength="2048" placeholder="https://…" value={imageUrl} onChange={event => setImageUrl(event.target.value)} /></label>
+            {imageUrl.startsWith('https://') && <ProductImage product={{ imageUrl, name: t('Image preview'), category: t('Preview') }} />}
+            {errorMessage}<button className="primary wide" disabled={busy}>{t('Publish product')}</button>
+          </form>}
+      </section>}
+    </main>
+    <footer className="shell"><a className="brand" href="#">DeskKit<span className="brand-dot">.</span></a><a href="#register">{t('Sell on DeskKit')}</a></footer>
+    <div className={notice ? 'toast' : 'sr-only'} role="status">{t(notice)}</div>
+  </>
+}
+
+createRoot(document.getElementById('root')).render(<App />)
