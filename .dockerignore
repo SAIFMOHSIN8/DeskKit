@@ -1,0 +1,12 @@
+.git
+.env
+**/node_modules
+**/dist
+**/bin
+**/obj
+outputs
+work
+.env.*
+.idea
+**/*.iml
+.vscode
