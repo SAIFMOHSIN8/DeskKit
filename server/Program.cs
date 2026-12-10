@@ -47,7 +47,7 @@ api.MapGet("/product-photos/{id:guid}", async (Guid id, HttpContext context, Sto
 });
 
 api.MapGet("/products", async (StoreDb db) =>
-    await db.Products.AsNoTracking().OrderBy(product => product.Id)
+    await db.Products.AsNoTracking().Where(product => !product.IsHidden).OrderBy(product => product.Id)
         .Select(product => new CatalogProduct(product.Id, product.Sku, product.Vendor.StoreName,
             product.Category, product.Name, product.Description, product.Price, product.ImageUrl))
         .ToListAsync());
@@ -76,7 +76,7 @@ api.MapPost("/orders", async (CheckoutInput input, StoreDb db) =>
 
     var ids = input.Items.Select(line => line.ProductId).ToArray();
     var products = await db.Products.Include(product => product.Vendor)
-        .Where(product => ids.Contains(product.Id)).ToDictionaryAsync(product => product.Id);
+        .Where(product => !product.IsHidden && ids.Contains(product.Id)).ToDictionaryAsync(product => product.Id);
     if (products.Count != ids.Length)
     {
         return Bad("An item in your cart is unavailable. Refresh the catalog and try again.");
@@ -160,13 +160,14 @@ vendors.MapGet("/products", async (HttpContext context, UserManager<Vendor> user
     var vendorId = users.GetUserId(context.User);
     return await db.Products.AsNoTracking().Where(product => product.VendorId == vendorId)
         .OrderByDescending(product => product.Id)
-        .Select(product => new CatalogProduct(product.Id, product.Sku, product.Vendor.StoreName,
-            product.Category, product.Name, product.Description, product.Price, product.ImageUrl))
+        .Select(product => new SellerProduct(product.Id, product.Sku, product.Vendor.StoreName,
+            product.Category, product.Name, product.Description, product.Price, product.ImageUrl, product.IsHidden))
         .ToListAsync();
 }).RequireAuthorization();
 
 vendors.MapPost("/products", ProductListings.Create).RequireAuthorization();
 vendors.MapPut("/products/{id:int}", ProductListings.Edit).RequireAuthorization();
+vendors.MapPut("/products/{id:int}/visibility", ProductListings.SetVisibility).RequireAuthorization();
 
 app.Map("/api/{**path}", () => Results.NotFound());
 app.MapFallbackToFile("index.html");

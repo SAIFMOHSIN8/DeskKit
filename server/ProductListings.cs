@@ -3,9 +3,9 @@ using Microsoft.EntityFrameworkCore;
 
 internal static class ProductListings
 {
-    public static CatalogProduct Describe(Product product, string storeName) => new(
+    private static SellerProduct Describe(Product product, string storeName) => new(
         product.Id, product.Sku, storeName, product.Category, product.Name, product.Description,
-        product.Price, product.ImageUrl);
+        product.Price, product.ImageUrl, product.IsHidden);
 
     public static async Task<IResult> Create(
         ProductInput input, HttpContext context, UserManager<Vendor> users, StoreDb db)
@@ -44,6 +44,19 @@ internal static class ProductListings
         if (!UpdateDetails(product, input, photo)) return InvalidDetails();
         if (photo is not null) db.ProductPhotos.Add(photo);
 
+        await db.SaveChangesAsync();
+        return Results.Ok(Describe(product, vendor.StoreName));
+    }
+
+    public static async Task<IResult> SetVisibility(
+        int id, ProductVisibility input, HttpContext context, UserManager<Vendor> users, StoreDb db)
+    {
+        var vendor = await users.GetUserAsync(context.User);
+        if (vendor is null) return Results.Unauthorized();
+
+        var product = await OwnedProduct(db, vendor.Id, id);
+        if (product is null) return Missing();
+        product.IsHidden = input.IsHidden;
         await db.SaveChangesAsync();
         return Results.Ok(Describe(product, vendor.StoreName));
     }
@@ -104,3 +117,5 @@ internal static class ProductListings
 internal sealed record ProductInput(
     string? Name, string? Category, string? Description, decimal Price, string? ImageUrl,
     int? CopyFromProductId = null, string? Photo = null);
+
+internal sealed record ProductVisibility(bool IsHidden);

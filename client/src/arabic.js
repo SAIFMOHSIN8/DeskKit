@@ -1,3 +1,5 @@
+import seed from '../../shared/catalog.json'
+
 export const arabic = {
   'Website language': 'لغة الموقع',
   'Seller dashboard': 'لوحة تحكم البائع',
@@ -65,6 +67,11 @@ export const arabic = {
   'Sign in to manage your products.': 'سجّل الدخول لإدارة منتجاتك.',
   'Your catalog is empty.': 'لا توجد منتجات في متجرك.',
   'Add your first product': 'أضف منتجك الأول',
+  'Hidden from the shop': 'مخفي من المتجر',
+  'Hide': 'أخفِ المنتج',
+  'Relist': 'أعد عرض المنتج',
+  'Product hidden': 'تم إخفاء المنتج',
+  'Product relisted': 'تمت إعادة عرض المنتج',
   'Edit': 'تعديل',
   'Duplicate': 'نسخ',
   'Edit product': 'تعديل المنتج',
@@ -123,5 +130,11 @@ const catalog = {
 
 export function localizeProduct(product, language) {
   const translation = language === 'ar' && catalog[product.sku]
-  return translation ? { ...product, name: translation[0], description: translation[1] } : product
+  if (!translation) return product
+  const original = seed.find(row => row.sku === product.sku)
+  return {
+    ...product,
+    name: product.name === original?.name ? translation[0] : product.name,
+    description: product.description === original?.description ? translation[1] : product.description,
+  }
 }

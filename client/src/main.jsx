@@ -126,6 +126,7 @@ function App() {
   const [receipt, setReceipt] = useState(null)
   const [vendor, setVendor] = useState(null)
   const [sellerItems, setSellerItems] = useState([])
+  const [changingVisibility, setChangingVisibility] = useState(null)
   const [notice, setNotice] = useState('')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
@@ -191,6 +192,22 @@ function App() {
     try { await onSuccess(await api(action, await transform(formData), method)) }
     catch (problem) { setError(problem.message) }
     finally { setBusy(false) }
+  }
+
+  async function changeVisibility(product) {
+    setChangingVisibility(product.id)
+    setError('')
+    try {
+      const updated = await api('vendors/products/' + product.id + '/visibility',
+        { isHidden: !product.isHidden }, 'PUT')
+      setSellerItems(rows => rows.map(row => row.id === updated.id ? updated : row))
+      await loadCatalog()
+      setNotice(updated.isHidden ? 'Product hidden' : 'Product relisted')
+    } catch (problem) {
+      setError(problem.message)
+    } finally {
+      setChangingVisibility(null)
+    }
   }
 
   const errorMessage = error && <p className="error" role="alert">{rtl ? arabic[error] ?? arabic['Review your details and try again.'] : error}</p>
@@ -278,9 +295,12 @@ function App() {
         {!vendor ? <p><a href="#login">{t('Sign in to manage your products.')}</a></p> :
           sellerItems.length ? <div className="grid">{sellerItems.map(productText).map(product => <article className="card" key={product.id}><ProductImage product={product} category={t(product.category)} />
             <div className="card-body"><h3 dir="auto">{product.name}</h3><p dir="auto">{product.description}</p><strong>{money(product.price)}</strong>
-              <div className="seller-actions">
+              {product.isHidden && <span className="listing-status">{t('Hidden from the shop')}</span>}
+              <div className="seller-actions listing-actions">
                 <a href={'#edit/' + product.id}>{t('Edit')}</a>
                 <a href={'#duplicate/' + product.id}>{t('Duplicate')}</a>
+                <button type="button" disabled={changingVisibility !== null}
+                  onClick={() => changeVisibility(product)}>{t(product.isHidden ? 'Relist' : 'Hide')}</button>
               </div>
             </div></article>)}</div> :
             <p>{t('Your catalog is empty.')} <a href="#publish">{t('Add your first product')}</a>.</p>}

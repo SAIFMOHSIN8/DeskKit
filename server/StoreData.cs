@@ -19,6 +19,7 @@ public sealed class Product
     public string Description { get; set; } = "";
     public decimal Price { get; set; }
     public string ImageUrl { get; set; } = "";
+    public bool IsHidden { get; set; }
 }
 
 public sealed class ProductPhoto
@@ -74,6 +75,9 @@ public sealed class StoreDb(DbContextOptions<StoreDb> options) : IdentityDbConte
                 ContentType nvarchar(32) NOT NULL,
                 Data varbinary(max) NOT NULL
             );
+        IF COL_LENGTH(N'dbo.Products', N'IsHidden') IS NULL
+            ALTER TABLE dbo.Products ADD IsHidden bit NOT NULL
+                CONSTRAINT DF_Products_IsHidden DEFAULT (0);
         COMMIT TRANSACTION;
         """);
 
@@ -93,6 +97,11 @@ public sealed class StoreDb(DbContextOptions<StoreDb> options) : IdentityDbConte
 public sealed record CatalogProduct(
     int Id, string Sku, string VendorName, string Category, string Name, string Description,
     decimal Price, string ImageUrl
+);
+
+public sealed record SellerProduct(
+    int Id, string Sku, string VendorName, string Category, string Name, string Description,
+    decimal Price, string ImageUrl, bool IsHidden
 );
 
 public static class StoreSeeder

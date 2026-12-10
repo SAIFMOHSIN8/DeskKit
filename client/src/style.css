@@ -66,3 +66,8 @@
     padding-inline: 5px;
   }
 }
+
+.seller-actions { flex-wrap: wrap; }
+.listing-actions { margin-top: 12px; gap: 10px; }
+.listing-actions a { color: var(--accent); text-decoration: underline; text-underline-offset: 3px; }
+.listing-status { color: var(--muted); font-size: .82rem; margin-top: 6px; }
