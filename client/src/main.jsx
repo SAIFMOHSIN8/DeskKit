@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client'
 import seed from '../../shared/catalog.json'
 import { arabic, localizeProduct } from './arabic.js'
 import SellerSales from './SellerSales.jsx'
+import SellerOrders from './SellerOrders.jsx'
 import './style.css'
 
 const categories = ['Monitors', 'Keyboards', 'Mice', 'Desk Accessories', 'Connectivity']
@@ -288,7 +289,7 @@ function App() {
         </form>
       </section>}
       {page === 'seller' && <section className="inner"><div className="section-top"><div><p className="muted"><bdi>{vendor?.storeName}</bdi></p><h1>{t('My products')}</h1></div>
-        {vendor && <div className="seller-actions"><a href="#sales">{t('Sales')}</a>
+        {vendor && <div className="seller-actions"><a href="#orders">{t('My Orders')}</a><a href="#sales">{t('Sales')}</a>
           <a className="primary" href="#publish">{t('Add product')}</a><button onClick={async () => {
           try { await api('vendors/logout', {}); setVendor(null); setSellerItems([]); go('shop') }
           catch (problem) { setError(problem.message) }
@@ -306,6 +307,12 @@ function App() {
               </div>
             </div></article>)}</div> :
             <p>{t('Your catalog is empty.')} <a href="#publish">{t('Add your first product')}</a>.</p>}
+      </section>}
+      {page === 'orders' && <section className="inner">
+        <a className="back" href="#seller">{backArrow} {t('My products')}</a>
+        <h1>{t('My Orders')}</h1>
+        {vendor ? <SellerOrders api={api} language={language} t={t} /> :
+          <p><a href="#login">{t('Sign in to see your orders.')}</a></p>}
       </section>}
       {page === 'sales' && <section className="inner">
         <a className="back" href="#seller">{backArrow} {t('My products')}</a>

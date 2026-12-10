@@ -91,3 +91,30 @@
 .sales-table td:first-child, .sales-table td:last-child { white-space: nowrap; }
 .sales-table tr:last-child td { border-bottom: 0; }
 .sales-state, .sales-pages { margin-top: 16px; }
+.seller-orders {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr));
+  gap: 16px;
+}
+.seller-order { display: grid; align-content: start; gap: 14px; }
+.seller-order-heading { display: flex; justify-content: space-between; align-items: start; gap: 12px; }
+.seller-order-heading h2 { margin-bottom: 3px; }
+.seller-order-items { margin: 0; padding: 0; list-style: none; }
+.seller-order-items li {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding-block: 8px;
+  border-top: 1px solid var(--line);
+}
+.seller-order-items li span { white-space: nowrap; }
+.seller-order button { justify-self: start; }
+.pickup-status {
+  padding: 5px 10px;
+  border-radius: 6px;
+  background: #f1ecdd;
+  color: #5b4827;
+  font-size: .82rem;
+  font-weight: 650;
+}
+.pickup-status.is-ready { background: #e1e8d9; color: #284330; }

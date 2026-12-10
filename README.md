@@ -26,7 +26,7 @@ export DESKKIT_SQL_CONNECTION='Server=tcp:YOUR-SERVER,1433;Database=DeskKit;User
 docker compose up --build --no-deps -d web
 ```
 
-For a hosted deployment, build the Dockerfile, expose port 8080 and provide `ConnectionStrings__DeskKit` as a hosting secret. The app creates its tables on a new database and adds the photo table and listing visibility field to an existing DeskKit database. The database account needs permission to make those schema changes on the first run. Orders, products, and uploaded photos persist in the same database.
+For a hosted deployment, build the Dockerfile, expose port 8080 and provide `ConnectionStrings__DeskKit` as a hosting secret. The app creates its tables on a new database and adds the photo table, listing visibility, and pickup status to an existing DeskKit database. The database account needs permission to make those schema changes on the first run. Orders, products, and uploaded photos persist in the same database.
 
 ## Demo
 
@@ -35,7 +35,8 @@ For a hosted deployment, build the Dockerfile, expose port 8080 and provide `Con
 3. Edit the price, duplicate the listing, or hide and relist it. A duplicate opens a filled-in form so you can review it before publishing.
 4. Open the storefront in another browser session. Add an item from each of two sellers, select **Place order**, enter a phone number, and select **Confirm order**.
 5. As a seller, open **Sales** and filter by date or product. Dates use Oman time. Each seller sees only their items from the order. **Order value** is the amount ordered for cash on delivery.
-6. Run the order report and compare the order number with the receipt.
+6. Open **My Orders** as each seller. Both sellers see the same order number with their own items and quantities. Mark one seller's part **Ready for pickup**, then check that the other seller's part is still **Preparing**.
+7. Run the order report and compare the order number with the receipt.
 
 ```sh
 sh show-order.sh           # All orders
