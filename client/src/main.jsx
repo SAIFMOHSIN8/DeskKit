@@ -19,11 +19,11 @@ const normalizePhone = value => {
   return /^[0-9]{8}$/.test(phone) ? '+968' + phone : phone
 }
 
-async function api(path, payload) {
+async function api(path, payload, method = 'POST') {
   let response
   try {
     response = await fetch('/api/' + path, payload === undefined ? {} : {
-      method: 'POST',
+      method,
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(payload),
     })
@@ -40,6 +40,27 @@ async function api(path, payload) {
 function ProductImage({ product, category = product.category }) {
   return <div className="product-image"><img key={product.imageUrl} src={product.imageUrl} alt={product.name} loading="lazy"
     onError={event => { event.currentTarget.hidden = true }} /><span>{category}</span></div>
+}
+
+function ProductForm({ product, editing, t, busy, errorMessage, onSubmit }) {
+  const [imageUrl, setImageUrl] = useState('')
+  const preview = imageUrl.startsWith('https://') ? imageUrl : !imageUrl ? product?.imageUrl : null
+
+  return <form className="panel form" onSubmit={event => onSubmit(event, data => ({
+    ...data, price: Number(data.price), copyFromProductId: editing ? null : product?.id,
+  }))}>
+    <label>{t('Product name')}<input name="name" required maxLength="100" defaultValue={product?.name} /></label>
+    <label>{t('Category')}<select name="category" required defaultValue={product?.category}>
+      {categories.map(category => <option key={category} value={category}>{t(category)}</option>)}
+    </select></label>
+    <label>{t('Description')}<textarea name="description" required maxLength="500" defaultValue={product?.description} /></label>
+    <label>{t('Price in OMR')}<input name="price" type="number" step="0.001" min="0.001" max="99999"
+      required defaultValue={product?.price} /></label>
+    <label>{t('Image URL')}<input name="imageUrl" type="url" dir="ltr" required={!product} maxLength="2048"
+      placeholder="https://…" value={imageUrl} onChange={event => setImageUrl(event.target.value)} /></label>
+    {preview && <ProductImage product={{ imageUrl: preview, name: t('Image preview'), category: t('Preview') }} />}
+    {errorMessage}<button className="primary wide" disabled={busy}>{t(editing ? 'Save changes' : 'Publish product')}</button>
+  </form>
 }
 
 function App() {
@@ -68,7 +89,6 @@ function App() {
   const [notice, setNotice] = useState('')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
-  const [imageUrl, setImageUrl] = useState('')
   const [phone, setPhone] = useState('+968')
 
   const loadCatalog = () => api('products').then(rows => {
@@ -90,13 +110,21 @@ function App() {
   }, [language, rtl])
   useEffect(() => { localStorage.setItem('deskkit-cart-skus', JSON.stringify(cart)) }, [cart])
   useEffect(() => {
-    if (page === 'seller' && vendor) api('vendors/products').then(setSellerItems).catch(e => setError(e.message))
+    if (!vendor || !['seller', 'edit', 'duplicate'].includes(page.split('/')[0])) return
+    let active = true
+    api('vendors/products').then(rows => { if (active) setSellerItems(rows) })
+      .catch(problem => { if (active) setError(problem.message) })
+    return () => { active = false }
   }, [page, vendor])
   useEffect(() => {
     if (!notice) return undefined
     const timeout = setTimeout(() => setNotice(''), 2400)
     return () => clearTimeout(timeout)
   }, [notice])
+
+  const [sellerAction, productId] = page.split('/')
+  const managingProduct = ['edit', 'duplicate'].includes(sellerAction)
+  const sourceProduct = sellerItems.find(product => product.id === Number(productId))
 
   const items = products.filter(product => cart[product.sku]).map(product => ({ ...productText(product), quantity: cart[product.sku] }))
   const count = items.reduce((sum, item) => sum + item.quantity, 0)
@@ -115,11 +143,12 @@ function App() {
     })
   }
 
-  async function submit(event, action, onSuccess, transform = data => data) {
+  async function submit(event, action, onSuccess, transform = data => data, method = 'POST') {
     event.preventDefault()
     if (busy) return
     setBusy(true); setError('')
-    try { await onSuccess(await api(action, transform(Object.fromEntries(new FormData(event.currentTarget))))) }
+    const formData = Object.fromEntries(new FormData(event.currentTarget))
+    try { await onSuccess(await api(action, await transform(formData), method)) }
     catch (problem) { setError(problem.message) }
     finally { setBusy(false) }
   }
@@ -208,22 +237,27 @@ function App() {
         {errorMessage}
         {!vendor ? <p><a href="#login">{t('Sign in to manage your products.')}</a></p> :
           sellerItems.length ? <div className="grid">{sellerItems.map(productText).map(product => <article className="card" key={product.id}><ProductImage product={product} category={t(product.category)} />
-            <div className="card-body"><h3 dir="auto">{product.name}</h3><p dir="auto">{product.description}</p><strong>{money(product.price)}</strong></div></article>)}</div> :
+            <div className="card-body"><h3 dir="auto">{product.name}</h3><p dir="auto">{product.description}</p><strong>{money(product.price)}</strong>
+              <div className="seller-actions">
+                <a href={'#edit/' + product.id}>{t('Edit')}</a>
+                <a href={'#duplicate/' + product.id}>{t('Duplicate')}</a>
+              </div>
+            </div></article>)}</div> :
             <p>{t('Your catalog is empty.')} <a href="#publish">{t('Add your first product')}</a>.</p>}
       </section>}
-      {page === 'publish' && <section className="inner narrow"><a className="back" href="#seller">{backArrow} {t('My products')}</a><h1>{t('Add a product')}</h1>
-        {!vendor ? <p><a href="#login">{t('Sign in to publish a product.')}</a></p> :
-          <form className="panel form" onSubmit={event => submit(event, 'vendors/products', async () => {
-            await loadCatalog(); setImageUrl(''); setNotice('Product published'); go('seller')
-          }, data => ({ ...data, price: Number(data.price) }))}>
-            <label>{t('Product name')}<input name="name" required maxLength="100" /></label>
-            <label>{t('Category')}<select name="category" required>{categories.map(category => <option key={category} value={category}>{t(category)}</option>)}</select></label>
-            <label>{t('Description')}<textarea name="description" required maxLength="500" /></label>
-            <label>{t('Price in OMR')}<input name="price" type="number" step="0.001" min="0.001" max="99999" required /></label>
-            <label>{t('Image URL')}<input name="imageUrl" type="url" dir="ltr" required maxLength="2048" placeholder="https://…" value={imageUrl} onChange={event => setImageUrl(event.target.value)} /></label>
-            {imageUrl.startsWith('https://') && <ProductImage product={{ imageUrl, name: t('Image preview'), category: t('Preview') }} />}
-            {errorMessage}<button className="primary wide" disabled={busy}>{t('Publish product')}</button>
-          </form>}
+      {(page === 'publish' || managingProduct) && <section className="inner narrow">
+        <a className="back" href="#seller">{backArrow} {t('My products')}</a>
+        <h1>{t(sellerAction === 'edit' ? 'Edit product' : sellerAction === 'duplicate' ? 'Duplicate product' : 'Add a product')}</h1>
+        {!vendor ? <p><a href="#login">{t('Sign in to manage your products.')}</a></p> :
+          managingProduct && !sourceProduct ? (errorMessage || <p className="muted">{t('Product unavailable.')}</p>) :
+          <ProductForm key={page} product={sourceProduct} editing={sellerAction === 'edit'} t={t} busy={busy}
+            errorMessage={errorMessage} onSubmit={(event, transform) => submit(event,
+              sellerAction === 'edit' ? 'vendors/products/' + sourceProduct.id : 'vendors/products',
+              async () => {
+                await loadCatalog()
+                setNotice(sellerAction === 'edit' ? 'Changes saved' : 'Product published')
+                go('seller')
+              }, transform, sellerAction === 'edit' ? 'PUT' : 'POST')} />}
       </section>}
     </main>
     <footer className="shell"><a className="brand" href="#">DeskKit<span className="brand-dot">.</span></a><a href="#register">{t('Sell on DeskKit')}</a></footer>

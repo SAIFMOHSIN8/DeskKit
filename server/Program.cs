@@ -1,4 +1,3 @@
-using System.Globalization;
 using System.Text.RegularExpressions;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
@@ -153,34 +152,8 @@ vendors.MapGet("/products", async (HttpContext context, UserManager<Vendor> user
         .ToListAsync();
 }).RequireAuthorization();
 
-vendors.MapPost("/products", async (ProductInput input, HttpContext context, UserManager<Vendor> users, StoreDb db) =>
-{
-    var vendor = await users.GetUserAsync(context.User);
-    if (vendor is null) return Results.Unauthorized();
-
-    var name = input.Name?.Trim();
-    var description = input.Description?.Trim();
-    var imageUrl = input.ImageUrl?.Trim();
-    if (string.IsNullOrWhiteSpace(name) || name.Length > 100
-        || string.IsNullOrWhiteSpace(description) || description.Length > 500
-        || input.Price is < 0.001m or > 99999m || decimal.Round(input.Price, 3) != input.Price
-        || string.IsNullOrWhiteSpace(imageUrl) || imageUrl.Length > 2048
-        || !Uri.TryCreate(imageUrl, UriKind.Absolute, out var uri) || uri.Scheme != Uri.UriSchemeHttps
-        || input.Category is not ("Monitors" or "Keyboards" or "Mice" or "Desk Accessories" or "Connectivity"))
-    {
-        return Bad("Enter a name, description, category, price to three decimal places, and HTTPS image URL.");
-    }
-
-    var product = new Product
-    {
-        VendorId = vendor.Id, Sku = Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture),
-        Name = name, Category = input.Category!, Description = description, Price = input.Price, ImageUrl = imageUrl
-    };
-    db.Products.Add(product);
-    await db.SaveChangesAsync();
-    return Results.Ok(new CatalogProduct(product.Id, product.Sku, vendor.StoreName,
-        product.Category, product.Name, product.Description, product.Price, product.ImageUrl));
-}).RequireAuthorization();
+vendors.MapPost("/products", ProductListings.Create).RequireAuthorization();
+vendors.MapPut("/products/{id:int}", ProductListings.Edit).RequireAuthorization();
 
 app.Map("/api/{**path}", () => Results.NotFound());
 app.MapFallbackToFile("index.html");
@@ -192,4 +165,3 @@ record CheckoutInput(string? Phone, List<CartLine>? Items, string? Name = null, 
 record CartLine(int ProductId, int Quantity);
 record RegisterInput(string? StoreName, string? Email, string? Password);
 record LoginInput(string? Email, string? Password);
-record ProductInput(string? Name, string? Category, string? Description, decimal Price, string? ImageUrl);
