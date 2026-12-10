@@ -26,14 +26,16 @@ export DESKKIT_SQL_CONNECTION='Server=tcp:YOUR-SERVER,1433;Database=DeskKit;User
 docker compose up --build --no-deps -d web
 ```
 
-For a hosted deployment, build the Dockerfile, expose port 8080 and provide `ConnectionStrings__DeskKit` as a hosting secret. Restarting the app preserves orders when it points to the same database. The demo initializes a fresh schema with EF Core EnsureCreated, so use a fresh database for this build.
+For a hosted deployment, build the Dockerfile, expose port 8080 and provide `ConnectionStrings__DeskKit` as a hosting secret. The app creates its tables on a new database and adds the photo table and listing visibility field to an existing DeskKit database. The database account needs permission to make those schema changes on the first run. Orders, products, and uploaded photos persist in the same database.
 
 ## Demo
 
 1. Open **Sell on DeskKit** and register a new vendor. Use a password with at least eight characters, uppercase, lowercase, a number, and a symbol.
-2. Publish a product with an HTTPS image URL, category, description and OMR price.
-3. Open the storefront in another browser session. Add the new product and an item from another vendor, select **Place order**, then enter a phone number and select **Confirm order**.
-4. Run the order report and compare the order number with the receipt.
+2. In **My products**, publish a product with a name, category, description, and OMR price. Upload a JPG, PNG, or WebP image up to 5 MB, or enter an HTTPS image link.
+3. Edit the price, duplicate the listing, or hide and relist it. A duplicate opens a filled-in form so you can review it before publishing.
+4. Open the storefront in another browser session. Add an item from each of two sellers, select **Place order**, enter a phone number, and select **Confirm order**.
+5. As a seller, open **Sales** and filter by date or product. Dates use Oman time. Each seller sees only their items from the order. **Order value** is the amount ordered for cash on delivery.
+6. Run the order report and compare the order number with the receipt.
 
 ```sh
 sh show-order.sh           # All orders
