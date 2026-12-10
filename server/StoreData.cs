@@ -50,6 +50,7 @@ public sealed class OrderItem
     public string VendorName { get; set; } = "";
     public int Quantity { get; set; }
     public decimal UnitPrice { get; set; }
+    public DateTimeOffset? ReadyForPickupAt { get; set; }
 }
 
 public sealed class StoreDb(DbContextOptions<StoreDb> options) : IdentityDbContext<Vendor>(options)
@@ -60,6 +61,7 @@ public sealed class StoreDb(DbContextOptions<StoreDb> options) : IdentityDbConte
     public DbSet<OrderItem> OrderItems => Set<OrderItem>();
 
     public Task UpgradeDemoSchemaAsync() => Database.ExecuteSqlRawAsync("""
+        SET XACT_ABORT ON;
         BEGIN TRANSACTION;
         DECLARE @lockResult int;
         EXEC @lockResult = sys.sp_getapplock @Resource = N'DeskKitSchema',
@@ -78,6 +80,8 @@ public sealed class StoreDb(DbContextOptions<StoreDb> options) : IdentityDbConte
         IF COL_LENGTH(N'dbo.Products', N'IsHidden') IS NULL
             ALTER TABLE dbo.Products ADD IsHidden bit NOT NULL
                 CONSTRAINT DF_Products_IsHidden DEFAULT (0);
+        IF COL_LENGTH(N'dbo.OrderItems', N'ReadyForPickupAt') IS NULL
+            ALTER TABLE dbo.OrderItems ADD ReadyForPickupAt datetimeoffset NULL;
         COMMIT TRANSACTION;
         """);
 
