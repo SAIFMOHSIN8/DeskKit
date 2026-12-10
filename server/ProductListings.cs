@@ -21,7 +21,10 @@ internal static class ProductListings
             product.ImageUrl = source.ImageUrl;
         }
 
-        if (!UpdateDetails(product, input)) return InvalidDetails();
+        var photo = input.Photo is null ? null : ProductPhotos.Read(input.Photo);
+        if (input.Photo is not null && photo is null) return InvalidPhoto();
+        if (!UpdateDetails(product, input, photo)) return InvalidDetails();
+        if (photo is not null) db.ProductPhotos.Add(photo);
 
         db.Products.Add(product);
         await db.SaveChangesAsync();
@@ -36,7 +39,10 @@ internal static class ProductListings
 
         var product = await OwnedProduct(db, vendor.Id, id);
         if (product is null) return Missing();
-        if (!UpdateDetails(product, input)) return InvalidDetails();
+        var photo = input.Photo is null ? null : ProductPhotos.Read(input.Photo);
+        if (input.Photo is not null && photo is null) return InvalidPhoto();
+        if (!UpdateDetails(product, input, photo)) return InvalidDetails();
+        if (photo is not null) db.ProductPhotos.Add(photo);
 
         await db.SaveChangesAsync();
         return Results.Ok(Describe(product, vendor.StoreName));
@@ -45,7 +51,7 @@ internal static class ProductListings
     private static Task<Product?> OwnedProduct(StoreDb db, string vendorId, int id) =>
         db.Products.SingleOrDefaultAsync(product => product.Id == id && product.VendorId == vendorId);
 
-    private static bool UpdateDetails(Product product, ProductInput input)
+    private static bool UpdateDetails(Product product, ProductInput input, ProductPhoto? photo)
     {
         var name = input.Name?.Trim();
         var description = input.Description?.Trim();
@@ -58,7 +64,11 @@ internal static class ProductListings
             return false;
         }
 
-        if (!string.IsNullOrEmpty(imageUrl))
+        if (photo is not null)
+        {
+            product.ImageUrl = $"/api/product-photos/{photo.Id:D}";
+        }
+        else if (!string.IsNullOrEmpty(imageUrl))
         {
             if (imageUrl.Length > 2048 || !Uri.TryCreate(imageUrl, UriKind.Absolute, out var uri)
                 || uri.Scheme != Uri.UriSchemeHttps || string.IsNullOrEmpty(uri.Host))
@@ -80,7 +90,12 @@ internal static class ProductListings
 
     private static IResult InvalidDetails() => Results.BadRequest(new
     {
-        message = "Enter a name, description, category, price to three decimal places, and HTTPS image URL."
+        message = "Enter product details, a price to three decimal places, and a photo or HTTPS image URL."
+    });
+
+    private static IResult InvalidPhoto() => Results.BadRequest(new
+    {
+        message = "Choose a JPG, PNG, or WebP image up to 5 MB."
     });
 
     private static IResult Missing() => Results.NotFound(new { message = "Product not found." });
@@ -88,4 +103,4 @@ internal static class ProductListings
 
 internal sealed record ProductInput(
     string? Name, string? Category, string? Description, decimal Price, string? ImageUrl,
-    int? CopyFromProductId = null);
+    int? CopyFromProductId = null, string? Photo = null);

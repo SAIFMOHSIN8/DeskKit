@@ -42,12 +42,41 @@ function ProductImage({ product, category = product.category }) {
     onError={event => { event.currentTarget.hidden = true }} /><span>{category}</span></div>
 }
 
-function ProductForm({ product, editing, t, busy, errorMessage, onSubmit }) {
-  const [imageUrl, setImageUrl] = useState('')
-  const preview = imageUrl.startsWith('https://') ? imageUrl : !imageUrl ? product?.imageUrl : null
+const photoHint = 'Choose a JPG, PNG, or WebP image up to 5 MB.'
+const photoTypes = ['image/jpeg', 'image/png', 'image/webp']
 
-  return <form className="panel form" onSubmit={event => onSubmit(event, data => ({
+function readPhoto(file) {
+  if (!file || !photoTypes.includes(file.type) || file.size > 5 * 1024 * 1024) {
+    throw new Error(photoHint)
+  }
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader()
+    reader.onload = () => resolve(reader.result.split(',')[1])
+    reader.onerror = () => reject(new Error(photoHint))
+    reader.readAsDataURL(file)
+  })
+}
+
+function ProductForm({ product, editing, t, busy, errorMessage, onSubmit }) {
+  const [imageMode, setImageMode] = useState(product ? 'keep' : 'upload')
+  const [imageUrl, setImageUrl] = useState('')
+  const [file, setFile] = useState(null)
+  const [filePreview, setFilePreview] = useState('')
+  useEffect(() => {
+    if (!file || !photoTypes.includes(file.type) || file.size > 5 * 1024 * 1024) {
+      setFilePreview('')
+      return
+    }
+    const url = URL.createObjectURL(file)
+    setFilePreview(url)
+    return () => URL.revokeObjectURL(url)
+  }, [file])
+  const preview = imageMode === 'keep' ? product.imageUrl :
+    imageMode === 'upload' ? filePreview : imageUrl.startsWith('https://') ? imageUrl : null
+
+  return <form className="panel form" onSubmit={event => onSubmit(event, async data => ({
     ...data, price: Number(data.price), copyFromProductId: editing ? null : product?.id,
+    photo: imageMode === 'upload' ? await readPhoto(file) : null,
   }))}>
     <label>{t('Product name')}<input name="name" required maxLength="100" defaultValue={product?.name} /></label>
     <label>{t('Category')}<select name="category" required defaultValue={product?.category}>
@@ -56,8 +85,19 @@ function ProductForm({ product, editing, t, busy, errorMessage, onSubmit }) {
     <label>{t('Description')}<textarea name="description" required maxLength="500" defaultValue={product?.description} /></label>
     <label>{t('Price in OMR')}<input name="price" type="number" step="0.001" min="0.001" max="99999"
       required defaultValue={product?.price} /></label>
-    <label>{t('Image URL')}<input name="imageUrl" type="url" dir="ltr" required={!product} maxLength="2048"
-      placeholder="https://…" value={imageUrl} onChange={event => setImageUrl(event.target.value)} /></label>
+    <label>{t('Product photo')}<select value={imageMode} onChange={event => {
+      setImageMode(event.target.value); setFile(null)
+    }}>
+      {product && <option value="keep">{t('Keep current photo')}</option>}
+      <option value="upload">{t('Upload a photo')}</option>
+      <option value="link">{t('Use an image link')}</option>
+    </select></label>
+    {imageMode === 'upload' && <label>{t('Choose a photo')}
+      <input type="file" accept={photoTypes.join(',')} required onChange={event => setFile(event.target.files[0] ?? null)} />
+      <small>{t(photoHint)}</small>
+    </label>}
+    {imageMode === 'link' && <label>{t('Image URL')}<input name="imageUrl" type="url" dir="ltr" required maxLength="2048"
+      placeholder="https://…" value={imageUrl} onChange={event => setImageUrl(event.target.value)} /></label>}
     {preview && <ProductImage product={{ imageUrl: preview, name: t('Image preview'), category: t('Preview') }} />}
     {errorMessage}<button className="primary wide" disabled={busy}>{t(editing ? 'Save changes' : 'Publish product')}</button>
   </form>

@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 
 var builder = WebApplication.CreateBuilder(args);
+builder.WebHost.ConfigureKestrel(options => options.Limits.MaxRequestBodySize = 8 * 1024 * 1024);
 var connection = builder.Configuration.GetConnectionString("DeskKit")
     ?? throw new InvalidOperationException("Set ConnectionStrings__DeskKit to your SQL Server connection string.");
 
@@ -24,6 +25,7 @@ await using (var scope = app.Services.CreateAsyncScope())
 {
     var db = scope.ServiceProvider.GetRequiredService<StoreDb>();
     await db.Database.EnsureCreatedAsync();
+    await db.UpgradeDemoSchemaAsync();
     await StoreSeeder.SeedAsync(scope.ServiceProvider, builder.Configuration["Seed:VendorPassword"]);
 }
 
@@ -33,6 +35,17 @@ app.UseAuthentication();
 app.UseAuthorization();
 
 var api = app.MapGroup("/api");
+api.MapGet("/product-photos/{id:guid}", async (Guid id, HttpContext context, StoreDb db) =>
+{
+    var photo = await db.ProductPhotos.AsNoTracking().SingleOrDefaultAsync(item => item.Id == id);
+    if (photo is null) return Results.NotFound();
+
+    context.Response.Headers["X-Content-Type-Options"] = "nosniff";
+    context.Response.Headers["Content-Security-Policy"] = "default-src 'none'; sandbox";
+    context.Response.Headers.CacheControl = "public, max-age=86400";
+    return Results.File(photo.Data, photo.ContentType);
+});
+
 api.MapGet("/products", async (StoreDb db) =>
     await db.Products.AsNoTracking().OrderBy(product => product.Id)
         .Select(product => new CatalogProduct(product.Id, product.Sku, product.Vendor.StoreName,

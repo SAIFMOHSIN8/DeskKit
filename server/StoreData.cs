@@ -21,6 +21,13 @@ public sealed class Product
     public string ImageUrl { get; set; } = "";
 }
 
+public sealed class ProductPhoto
+{
+    public Guid Id { get; set; }
+    public string ContentType { get; set; } = "";
+    public byte[] Data { get; set; } = [];
+}
+
 public sealed class Order
 {
     public int Id { get; set; }
@@ -47,8 +54,28 @@ public sealed class OrderItem
 public sealed class StoreDb(DbContextOptions<StoreDb> options) : IdentityDbContext<Vendor>(options)
 {
     public DbSet<Product> Products => Set<Product>();
+    public DbSet<ProductPhoto> ProductPhotos => Set<ProductPhoto>();
     public DbSet<Order> Orders => Set<Order>();
     public DbSet<OrderItem> OrderItems => Set<OrderItem>();
+
+    public Task UpgradeDemoSchemaAsync() => Database.ExecuteSqlRawAsync("""
+        BEGIN TRANSACTION;
+        DECLARE @lockResult int;
+        EXEC @lockResult = sys.sp_getapplock @Resource = N'DeskKitSchema',
+            @LockMode = N'Exclusive', @LockOwner = N'Transaction', @LockTimeout = 30000;
+        IF @lockResult < 0
+        BEGIN
+            ROLLBACK TRANSACTION;
+            THROW 50001, 'Could not lock the DeskKit schema for an update.', 1;
+        END;
+        IF OBJECT_ID(N'dbo.ProductPhotos', N'U') IS NULL
+            CREATE TABLE dbo.ProductPhotos (
+                Id uniqueidentifier NOT NULL PRIMARY KEY,
+                ContentType nvarchar(32) NOT NULL,
+                Data varbinary(max) NOT NULL
+            );
+        COMMIT TRANSACTION;
+        """);
 
     protected override void OnModelCreating(ModelBuilder model)
     {
@@ -57,6 +84,7 @@ public sealed class StoreDb(DbContextOptions<StoreDb> options) : IdentityDbConte
         model.Entity<Product>().Property(product => product.Price).HasPrecision(12, 3);
         model.Entity<Product>().Property(product => product.Sku).HasMaxLength(40);
         model.Entity<Product>().HasIndex(product => product.Sku).IsUnique();
+        model.Entity<ProductPhoto>().Property(photo => photo.ContentType).HasMaxLength(32);
         model.Entity<Order>().Property(order => order.Total).HasPrecision(15, 3);
         model.Entity<OrderItem>().Property(item => item.UnitPrice).HasPrecision(12, 3);
     }
