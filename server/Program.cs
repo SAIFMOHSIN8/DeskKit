@@ -1,3 +1,5 @@
+using System.Threading.RateLimiting;
+using Microsoft.AspNetCore.RateLimiting;
 using System.Text.RegularExpressions;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
@@ -19,6 +21,23 @@ builder.Services.AddIdentityCore<Vendor>(options =>
 builder.Services.AddAuthentication(IdentityConstants.ApplicationScheme)
     .AddIdentityCookies();
 builder.Services.AddAuthorization();
+builder.Services.AddRateLimiter(options =>
+{
+    options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+    options.OnRejected = (rejection, cancellationToken) =>
+    {
+        if (rejection.Lease.TryGetMetadata(MetadataName.RetryAfter, out var retry))
+        {
+            rejection.HttpContext.Response.Headers.RetryAfter =
+                Math.Max(1, (int)Math.Ceiling(retry.TotalSeconds)).ToString(System.Globalization.CultureInfo.InvariantCulture);
+        }
+        return new ValueTask(rejection.HttpContext.Response.WriteAsJsonAsync(
+            new { message = "Too many attempts. Wait a little and try again." }, cancellationToken));
+    };
+    LimitRequests(options, "seller-login", 12, TimeSpan.FromMinutes(1));
+    LimitRequests(options, "seller-registration", 8, TimeSpan.FromMinutes(10));
+    LimitRequests(options, "guest-checkout", 20, TimeSpan.FromMinutes(1));
+});
 
 var app = builder.Build();
 await using (var scope = app.Services.CreateAsyncScope())
@@ -31,6 +50,8 @@ await using (var scope = app.Services.CreateAsyncScope())
 
 app.UseDefaultFiles();
 app.UseStaticFiles();
+app.UseRouting();
+app.UseRateLimiter();
 app.UseAuthentication();
 app.UseAuthorization();
 
@@ -102,7 +123,7 @@ api.MapPost("/orders", async (CheckoutInput input, StoreDb db) =>
         order.Total,
         items = order.Items.Select(item => new { item.ProductName, item.VendorName, item.Quantity, item.UnitPrice })
     });
-});
+}).RequireRateLimiting("guest-checkout");
 
 var vendors = api.MapGroup("/vendors");
 vendors.MapPost("/register", async (RegisterInput input, UserManager<Vendor> users, SignInManager<Vendor> signIn) =>
@@ -125,7 +146,7 @@ vendors.MapPost("/register", async (RegisterInput input, UserManager<Vendor> use
 
     await signIn.SignInAsync(vendor, isPersistent: false);
     return Results.Ok(new { vendor.StoreName });
-});
+}).RequireRateLimiting("seller-registration");
 
 vendors.MapPost("/login", async (LoginInput input, UserManager<Vendor> users, SignInManager<Vendor> signIn) =>
 {
@@ -141,7 +162,7 @@ vendors.MapPost("/login", async (LoginInput input, UserManager<Vendor> users, Si
     }
 
     return Results.Ok(new { vendor.StoreName });
-});
+}).RequireRateLimiting("seller-login");
 
 vendors.MapGet("/me", async (HttpContext context, UserManager<Vendor> users) =>
 {
@@ -174,6 +195,13 @@ vendors.MapPut("/products/{id:int}/visibility", ProductListings.SetVisibility).R
 app.Map("/api/{**path}", () => Results.NotFound());
 app.MapFallbackToFile("index.html");
 await app.RunAsync();
+
+static void LimitRequests(RateLimiterOptions options, string name, int limit, TimeSpan window)
+{
+    options.AddPolicy(name, context => RateLimitPartition.GetFixedWindowLimiter(
+        context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+        _ => new FixedWindowRateLimiterOptions { PermitLimit = limit, Window = window }));
+}
 
 static IResult Bad(string message) => Results.BadRequest(new { message });
 

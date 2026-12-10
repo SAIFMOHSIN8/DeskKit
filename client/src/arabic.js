@@ -126,6 +126,7 @@ export const arabic = {
   'Enter your email and password.': 'أدخل بريدك الإلكتروني وكلمة المرور.',
   'The email or password is incorrect.': 'البريد الإلكتروني أو كلمة المرور غير صحيحة.',
   'Enter a name, description, category, price to three decimal places, and HTTPS image URL.': 'أدخل الاسم والوصف والفئة وسعرًا بثلاث خانات عشرية كحد أقصى ورابط صورة يبدأ بـ HTTPS.',
+  'Too many attempts. Wait a little and try again.': 'محاولات كثيرة. انتظر قليلًا ثم حاول مجددًا.',
   'Review your details and try again.': 'راجع البيانات المدخلة وحاول مجددًا.',
 }
 
