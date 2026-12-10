@@ -165,6 +165,8 @@ vendors.MapGet("/products", async (HttpContext context, UserManager<Vendor> user
         .ToListAsync();
 }).RequireAuthorization();
 
+vendors.MapGet("/sales", SellerSales.List).RequireAuthorization();
+
 vendors.MapPost("/products", ProductListings.Create).RequireAuthorization();
 vendors.MapPut("/products/{id:int}", ProductListings.Edit).RequireAuthorization();
 vendors.MapPut("/products/{id:int}/visibility", ProductListings.SetVisibility).RequireAuthorization();

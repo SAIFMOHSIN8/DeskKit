@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import seed from '../../shared/catalog.json'
 import { arabic, localizeProduct } from './arabic.js'
+import SellerSales from './SellerSales.jsx'
 import './style.css'
 
 const categories = ['Monitors', 'Keyboards', 'Mice', 'Desk Accessories', 'Connectivity']
@@ -151,7 +152,7 @@ function App() {
   }, [language, rtl])
   useEffect(() => { localStorage.setItem('deskkit-cart-skus', JSON.stringify(cart)) }, [cart])
   useEffect(() => {
-    if (!vendor || !['seller', 'edit', 'duplicate'].includes(page.split('/')[0])) return
+    if (!vendor || !['seller', 'sales', 'edit', 'duplicate'].includes(page.split('/')[0])) return
     let active = true
     api('vendors/products').then(rows => { if (active) setSellerItems(rows) })
       .catch(problem => { if (active) setError(problem.message) })
@@ -287,7 +288,8 @@ function App() {
         </form>
       </section>}
       {page === 'seller' && <section className="inner"><div className="section-top"><div><p className="muted"><bdi>{vendor?.storeName}</bdi></p><h1>{t('My products')}</h1></div>
-        {vendor && <div className="seller-actions"><a className="primary" href="#publish">{t('Add product')}</a><button onClick={async () => {
+        {vendor && <div className="seller-actions"><a href="#sales">{t('Sales')}</a>
+          <a className="primary" href="#publish">{t('Add product')}</a><button onClick={async () => {
           try { await api('vendors/logout', {}); setVendor(null); setSellerItems([]); go('shop') }
           catch (problem) { setError(problem.message) }
         }}>{t('Sign out')}</button></div>}</div>
@@ -304,6 +306,13 @@ function App() {
               </div>
             </div></article>)}</div> :
             <p>{t('Your catalog is empty.')} <a href="#publish">{t('Add your first product')}</a>.</p>}
+      </section>}
+      {page === 'sales' && <section className="inner">
+        <a className="back" href="#seller">{backArrow} {t('My products')}</a>
+        <h1>{t('Sales')}</h1>
+        {errorMessage}
+        {vendor ? <SellerSales api={api} language={language} money={money} productText={productText} products={sellerItems} t={t} /> :
+          <p><a href="#login">{t('Sign in to see your sales.')}</a></p>}
       </section>}
       {(page === 'publish' || managingProduct) && <section className="inner narrow">
         <a className="back" href="#seller">{backArrow} {t('My products')}</a>

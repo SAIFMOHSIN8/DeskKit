@@ -71,3 +71,23 @@
 .listing-actions { margin-top: 12px; gap: 10px; }
 .listing-actions a { color: var(--accent); text-decoration: underline; text-underline-offset: 3px; }
 .listing-status { color: var(--muted); font-size: .82rem; margin-top: 6px; }
+.sales-filters {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr));
+  align-items: end;
+}
+.sales-filters button.primary { background: var(--accent); color: white; }
+.sales-filters .seller-actions { gap: 8px; }
+.sales-totals {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr));
+  gap: 12px;
+  margin-block: 18px;
+}
+.sales-totals dt { color: var(--muted); font-size: .9rem; }
+.sales-totals dd { margin: 4px 0 0; font-size: 1.3rem; font-weight: 700; }
+.sales-table { overflow-x: auto; }
+.sales-table table { width: 100%; border-collapse: collapse; }
+.sales-table th, .sales-table td { padding: 10px 12px; text-align: start; border-bottom: 1px solid var(--line); }
+.sales-table td:first-child, .sales-table td:last-child { white-space: nowrap; }
+.sales-table tr:last-child td { border-bottom: 0; }
+.sales-state, .sales-pages { margin-top: 16px; }
