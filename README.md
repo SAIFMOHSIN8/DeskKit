@@ -28,6 +28,15 @@ docker compose up --build --no-deps -d web
 
 For a hosted deployment, build the Dockerfile, expose port 8080 and provide `ConnectionStrings__DeskKit` as a hosting secret. The app creates its tables on a new database and adds the photo table, listing visibility, and pickup status to an existing DeskKit database. The database account needs permission to make those schema changes on the first run. Orders, products, and uploaded photos persist in the same database.
 
+## Optional Google sign-in at checkout
+
+1. In Google Cloud, configure the OAuth consent screen and create a **Web application** OAuth client. If your consent screen is in testing mode, add the Google account you will use as a test user.
+2. Add `http://localhost:8080/signin-google` to **Authorized redirect URIs**. Use `localhost:8080` consistently when testing. For a hosted site, add its exact HTTPS URL ending in `/signin-google`. If using a reverse proxy, configure the app to recognize the original HTTPS scheme through a trusted proxy.
+3. Set `DESKKIT_GOOGLE_CLIENT_ID` and `DESKKIT_GOOGLE_CLIENT_SECRET` in your local `.env`, then run `docker compose up --build -d web`. For a hosted app, set `Google__ClientId` and `Google__ClientSecret` as deployment secrets. Keep the secret out of Git.
+4. Add an item to the cart and proceed to checkout. Test **Continue with Google** and **Continue as a guest**. Both paths ask for a phone number and keep cash on delivery. Test that the cart survives the Google redirect and the order receipt still appears after confirmation.
+
+Guest checkout works with these credentials left blank. Google signs customers into checkout using a separate browser session from seller sign-in. Only the Google account identifier is linked to a signed-in order. The database adds that optional field automatically when the app first starts.
+
 ## Demo
 
 1. Open **Sell on DeskKit** and register a new vendor. Use a password with at least eight characters, uppercase, lowercase, a number, and a symbol.

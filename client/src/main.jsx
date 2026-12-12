@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import seed from '../../shared/catalog.json'
 import { arabic, localizeProduct } from './arabic.js'
+import CheckoutAccess from './CheckoutAccess.jsx'
 import SellerSales from './SellerSales.jsx'
 import SellerOrders from './SellerOrders.jsx'
 import './style.css'
@@ -261,14 +262,22 @@ function App() {
       {page === 'cart' && <section className="inner"><a className="back" href="#">{backArrow} {t('Continue shopping')}</a><h1>{t('Your cart')}</h1>
         {items.length ? <div className="columns">{orderItems}{summary}</div> : <p>{t('Your cart is empty.')} <a href="#">{t('Browse the catalog')}</a>.</p>}</section>}
       {page === 'checkout' && <section className="inner"><a className="back" href="#cart">{backArrow} {t('Back to cart')}</a><h1>{t('Confirm your order')}</h1>
-        {items.length ? <div className="columns"><form className="panel form" onSubmit={event => submit(event, 'orders', result => {
-          setReceipt(result); setCart({}); go('confirmation')
-        }, data => ({ phone: normalizePhone(data.phone), items: items.map(item => ({ productId: item.id, quantity: item.quantity })) }))}>
-          <label>{t('Phone number')}<input type="tel" name="phone" dir="ltr" required maxLength="32" autoComplete="tel" aria-describedby="phone-help" value={phone} onChange={e => setPhone(e.target.value)} /></label>
-          <p id="phone-help" className="muted">{t('We’ll use this number to contact you about your order and delivery.')}</p>
-          {errorMessage}<button className="primary wide" disabled={busy || preview}>{t(busy ? 'Confirming order…' : 'Confirm order')}</button>
-          {preview && <p className="muted">{t('Connect the DeskKit server to place an order.')}</p>}
-        </form>{summary}</div> : <p>{t('Your cart is empty.')} <a href="#">{t('Browse the catalog')}</a>.</p>}</section>}
+        {items.length ? <div className="columns">
+          <CheckoutAccess api={api} t={t} onModeChange={() => setError('')}>
+            {(useGoogleAccount, switching) => <form className="panel form" onSubmit={event => submit(event, 'orders', result => {
+              setReceipt(result); setCart({}); go('confirmation')
+            }, data => ({
+              phone: normalizePhone(data.phone), useGoogleAccount,
+              items: items.map(item => ({ productId: item.id, quantity: item.quantity })),
+            }))}>
+              <label>{t('Phone number')}<input type="tel" name="phone" dir="ltr" required maxLength="32" autoComplete="tel" aria-describedby="phone-help" value={phone} onChange={e => setPhone(e.target.value)} /></label>
+              <p id="phone-help" className="muted">{t('We’ll use this number to contact you about your order and delivery.')}</p>
+              {errorMessage}<button className="primary wide" disabled={busy || switching || preview}>{t(busy ? 'Confirming order…' : 'Confirm order')}</button>
+              {preview && <p className="muted">{t('Connect the DeskKit server to place an order.')}</p>}
+            </form>}
+          </CheckoutAccess>
+          {summary}
+        </div> : <p>{t('Your cart is empty.')} <a href="#">{t('Browse the catalog')}</a>.</p>}</section>}
       {page === 'confirmation' && <section className="inner narrow"><div className="panel receipt">
         <h1>{t(receipt ? 'Order confirmed' : 'Order confirmation')}</h1>
         {receipt ? <><p>{t('Order')} <strong><bdi>#{receipt.orderId}</bdi></strong></p><p>{t('A DeskKit representative will contact you shortly to review your order, share your receipt, and arrange delivery.')}</p>

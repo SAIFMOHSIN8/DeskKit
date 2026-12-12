@@ -118,3 +118,13 @@
   font-weight: 650;
 }
 .pickup-status.is-ready { background: #e1e8d9; color: #284330; }
+.checkout-main { display: grid; gap: 14px; }
+.checkout-options h2 { margin: 0; }
+.checkout-account { display: grid; gap: 8px; }
+.checkout-secondary {
+  justify-self: start;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  color: var(--accent);
+  font-weight: 650;
+}
