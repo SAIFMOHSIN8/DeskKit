@@ -32,6 +32,7 @@ public sealed class ProductPhoto
 public sealed class Order
 {
     public int Id { get; set; }
+    public string? CustomerGoogleId { get; set; }
     public string CustomerName { get; set; } = "";
     public string Phone { get; set; } = "";
     public string Address { get; set; } = "";
@@ -82,6 +83,8 @@ public sealed class StoreDb(DbContextOptions<StoreDb> options) : IdentityDbConte
                 CONSTRAINT DF_Products_IsHidden DEFAULT (0);
         IF COL_LENGTH(N'dbo.OrderItems', N'ReadyForPickupAt') IS NULL
             ALTER TABLE dbo.OrderItems ADD ReadyForPickupAt datetimeoffset NULL;
+        IF COL_LENGTH(N'dbo.Orders', N'CustomerGoogleId') IS NULL
+            ALTER TABLE dbo.Orders ADD CustomerGoogleId nvarchar(255) NULL;
         COMMIT TRANSACTION;
         """);
 
@@ -93,6 +96,7 @@ public sealed class StoreDb(DbContextOptions<StoreDb> options) : IdentityDbConte
         model.Entity<Product>().Property(product => product.Sku).HasMaxLength(40);
         model.Entity<Product>().HasIndex(product => product.Sku).IsUnique();
         model.Entity<ProductPhoto>().Property(photo => photo.ContentType).HasMaxLength(32);
+        model.Entity<Order>().Property(order => order.CustomerGoogleId).HasMaxLength(255);
         model.Entity<Order>().Property(order => order.Total).HasPrecision(15, 3);
         model.Entity<OrderItem>().Property(item => item.UnitPrice).HasPrecision(12, 3);
     }

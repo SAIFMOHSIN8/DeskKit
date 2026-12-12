@@ -18,8 +18,9 @@ builder.Services.AddIdentityCore<Vendor>(options =>
     .AddEntityFrameworkStores<StoreDb>()
     .AddSignInManager();
 
-builder.Services.AddAuthentication(IdentityConstants.ApplicationScheme)
-    .AddIdentityCookies();
+var authentication = builder.Services.AddAuthentication(IdentityConstants.ApplicationScheme);
+authentication.AddIdentityCookies();
+var googleConfigured = CheckoutAccounts.AddCustomerSignIn(authentication, builder.Configuration);
 builder.Services.AddAuthorization();
 builder.Services.AddRateLimiter(options =>
 {
@@ -56,6 +57,7 @@ app.UseAuthentication();
 app.UseAuthorization();
 
 var api = app.MapGroup("/api");
+CheckoutAccounts.MapCheckoutAccounts(api, googleConfigured);
 api.MapGet("/product-photos/{id:guid}", async (Guid id, HttpContext context, StoreDb db) =>
 {
     var photo = await db.ProductPhotos.AsNoTracking().SingleOrDefaultAsync(item => item.Id == id);
@@ -73,7 +75,7 @@ api.MapGet("/products", async (StoreDb db) =>
             product.Category, product.Name, product.Description, product.Price, product.ImageUrl))
         .ToListAsync());
 
-api.MapPost("/orders", async (CheckoutInput input, StoreDb db) =>
+api.MapPost("/orders", async (CheckoutInput input, HttpContext context, StoreDb db) =>
 {
     var name = input.Name?.Trim() ?? string.Empty;
     var phone = input.Phone?.Trim();
@@ -103,7 +105,13 @@ api.MapPost("/orders", async (CheckoutInput input, StoreDb db) =>
         return Bad("An item in your cart is unavailable. Refresh the catalog and try again.");
     }
 
-    var order = new Order { CustomerName = name, Phone = phone, Address = address };
+    var customer = input.UseGoogleAccount ? await CheckoutAccounts.GetCustomer(context) : null;
+    if (input.UseGoogleAccount && customer is null) return CheckoutAccounts.Expired();
+
+    var order = new Order
+    {
+        CustomerName = name, Phone = phone, Address = address, CustomerGoogleId = customer?.Id,
+    };
     foreach (var line in input.Items)
     {
         var product = products[line.ProductId];
@@ -207,7 +215,8 @@ static void LimitRequests(RateLimiterOptions options, string name, int limit, Ti
 
 static IResult Bad(string message) => Results.BadRequest(new { message });
 
-record CheckoutInput(string? Phone, List<CartLine>? Items, string? Name = null, string? Address = null);
+record CheckoutInput(
+    string? Phone, List<CartLine>? Items, string? Name = null, string? Address = null, bool UseGoogleAccount = false);
 record CartLine(int ProductId, int Quantity);
 record RegisterInput(string? StoreName, string? Email, string? Password);
 record LoginInput(string? Email, string? Password);
