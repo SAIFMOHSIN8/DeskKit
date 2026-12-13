@@ -1,3 +1,4 @@
+using System.Data;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 
@@ -24,7 +25,7 @@ internal static class SellerOrders
             .Where(order => orderIds.Contains(order.Id))
             .OrderByDescending(order => order.PlacedAt).ThenByDescending(order => order.Id)
             .Skip((currentPage - 1) * PageSize).Take(PageSize + 1)
-            .Select(order => new { order.Id, order.PlacedAt })
+            .Select(order => new { order.Id, order.PlacedAt, Cancelled = order.CancelledAt != null })
             .ToListAsync(cancellationToken);
 
         var pageOrders = orders.Take(PageSize).ToList();
@@ -46,6 +47,7 @@ internal static class SellerOrders
                     order.Id,
                     orderNumber = $"DK-{order.Id:D4}",
                     order.PlacedAt,
+                    order.Cancelled,
                     readyForPickup = ownedItems.All(item => item.ReadyForPickupAt.HasValue),
                     items = ownedItems.Select(item => new { item.Id, item.ProductName, item.Quantity }),
                 };
@@ -61,15 +63,20 @@ internal static class SellerOrders
         if (seller is null) return Results.Unauthorized();
 
         var sellerItems = db.OrderItems.Where(item => item.OrderId == id && item.VendorId == seller.Id);
+        if (!await sellerItems.AnyAsync(cancellationToken)) return Results.NotFound(new { message = "Order not found." });
+
+        // Hold the order's read lock through the vendor update so it cannot race cancellation.
+        await using var transaction = await db.Database.BeginTransactionAsync(IsolationLevel.RepeatableRead, cancellationToken);
+        var cancelled = await db.Orders.Where(order => order.Id == id)
+            .Select(order => (bool?)(order.CancelledAt != null)).SingleOrDefaultAsync(cancellationToken);
+        if (cancelled is null) return Results.NotFound(new { message = "Order not found." });
+        if (cancelled.Value) return Results.Conflict(new { message = "This order was cancelled." });
+
         DateTimeOffset? readyAt = DateTimeOffset.UtcNow;
-        var changed = await sellerItems.Where(item => item.ReadyForPickupAt == null)
+        await sellerItems.Where(item => item.ReadyForPickupAt == null)
             .ExecuteUpdateAsync(setters => setters.SetProperty(item => item.ReadyForPickupAt, readyAt),
                 cancellationToken);
-        if (changed == 0 && !await sellerItems.AnyAsync(cancellationToken))
-        {
-            return Results.NotFound(new { message = "Order not found." });
-        }
-
+        await transaction.CommitAsync(cancellationToken);
         return Results.NoContent();
     }
 }

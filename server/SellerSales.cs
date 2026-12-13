@@ -19,7 +19,7 @@ internal static class SellerSales
 
         var sales = from item in db.OrderItems.AsNoTracking()
                     join order in db.Orders.AsNoTracking() on item.OrderId equals order.Id
-                    where item.VendorId == vendorId
+                    where item.VendorId == vendorId && order.CancelledAt == null
                     select new { item.Id, item.OrderId, item.ProductId, item.ProductName,
                         item.Quantity, item.UnitPrice, order.PlacedAt };
 

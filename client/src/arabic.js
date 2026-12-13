@@ -25,6 +25,8 @@ export const arabic = {
   'Limit reached': 'بلغت الحد الأقصى',
   'In stock': 'متوفر',
   'Out of stock': 'نفد المخزون',
+  Cancelled: 'ملغى',
+  'This order was cancelled.': 'تم إلغاء هذا الطلب.',
   'Stock not confirmed': 'المخزون غير مؤكد',
   'Stock not set': 'كمية المخزون غير محددة',
   'Low stock': 'المخزون منخفض',

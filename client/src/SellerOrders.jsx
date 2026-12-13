@@ -56,8 +56,8 @@ export default function SellerOrders({ api, language, t }) {
             <h2><bdi>{order.orderNumber}</bdi></h2>
             <time className="muted" dateTime={order.placedAt}>{dateFormat.format(new Date(order.placedAt))}</time>
           </div>
-          <span className={'pickup-status' + (order.readyForPickup ? ' is-ready' : '')} aria-live="polite">
-            {t(order.readyForPickup ? 'Ready for pickup' : 'Preparing')}
+          <span className={'pickup-status' + (!order.cancelled && order.readyForPickup ? ' is-ready' : '')} aria-live="polite">
+            {t(order.cancelled ? 'Cancelled' : order.readyForPickup ? 'Ready for pickup' : 'Preparing')}
           </span>
         </div>
         <ul className="seller-order-items">
@@ -65,7 +65,7 @@ export default function SellerOrders({ api, language, t }) {
             <bdi>{item.productName}</bdi><span><bdi>× {item.quantity}</bdi></span>
           </li>)}
         </ul>
-        {!order.readyForPickup && <button type="button" className="primary" disabled={saving !== null}
+        {!order.cancelled && !order.readyForPickup && <button type="button" className="primary" disabled={saving !== null}
           onClick={() => markReady(order.id)}>
           {t(saving === order.id ? 'Saving…' : 'Mark as ready for pickup')}
         </button>}
