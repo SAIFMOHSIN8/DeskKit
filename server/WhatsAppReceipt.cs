@@ -28,6 +28,12 @@ internal static class WhatsAppReceipt
                     column.Item().Text($"{Label("Order", "الطلب")} DK-{order.Id:D4}");
                     column.Item().Text($"{Label("Full name", "الاسم الكامل")} — {order.CustomerName}");
                     column.Item().Text($"{Label("Phone number", "رقم الهاتف")} — \u200E{order.Phone}\u200E");
+                    if (OmanLocations.Find(order.GovernorateId, order.WilayatId) is { } location)
+                    {
+                        var governorate = Label(location.Governorate, location.GovernorateArabic);
+                        var wilayat = Label(location.Wilayat, location.WilayatArabic);
+                        column.Item().Text($"{Label("Delivery location", "موقع التوصيل")} — {wilayat} · {governorate}");
+                    }
                     column.Item().Text(order.PaidAt.HasValue
                         ? Label("Paid online (test)", "مدفوع إلكترونيًا (تجريبي)")
                         : Label("Cash on delivery", "الدفع عند الاستلام"));

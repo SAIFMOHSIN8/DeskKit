@@ -47,15 +47,17 @@ test('stock updates, competing orders, rollback, and cancellation', {
     assert.equal(catalog.status, 200)
     return catalog.result.find(product => product.id === id)?.stockQuantity
   }
-  function placeOrder(...products) {
+  function placeOrderAt(location, ...products) {
     return request('orders', {
       method: 'POST', body: {
-        name: 'DeskKit test', phone: '+96800000000',
+        name: 'DeskKit test', phone: '+96800000000', ...location,
         items: products.map(product => ({ productId: product.id, quantity: 1 })),
       },
     })
   }
 
+  const muscatSeeb = { governorateId: 'muscat', wilayatId: 'seeb' }
+  const placeOrder = (...products) => placeOrderAt(muscatSeeb, ...products)
   const lastUnit = await addListing('Last unit', 2)
   const edit = await request(`vendors/products/${lastUnit.id}`, {
     method: 'PUT', cookie, body: { ...listing('Last unit', 1), expectedStockQuantity: 2 },
@@ -63,9 +65,17 @@ test('stock updates, competing orders, rollback, and cancellation', {
   assert.equal(edit.status, 200)
   assert.equal(await catalogStock(lastUnit.id), 1)
 
+  for (const location of [{}, { governorateId: 'muscat', wilayatId: 'salalah' }]) {
+    const invalid = await placeOrderAt(location, lastUnit)
+    assert.equal(invalid.status, 400)
+    assert.equal(invalid.result.message, 'Select an Oman governorate and a wilayat within it.')
+  }
+  assert.equal(await catalogStock(lastUnit.id), 1, 'Invalid delivery locations must not reserve stock')
+
   const attempts = await Promise.all([placeOrder(lastUnit), placeOrder(lastUnit)])
   assert.deepEqual(attempts.map(attempt => attempt.status).sort(), [200, 409])
-  const { orderId } = attempts.find(attempt => attempt.status === 200).result
+  const { orderId, location } = attempts.find(attempt => attempt.status === 200).result
+  assert.deepEqual(location, { governorate: 'Muscat', governorateArabic: 'مسقط', wilayat: 'Seeb', wilayatArabic: 'السيب' })
   assert.deepEqual(attempts.find(attempt => attempt.status === 409).result.stockConflict,
     { sku: lastUnit.sku, availableQuantity: 0 })
   assert.equal(await catalogStock(lastUnit.id), 0)

@@ -1,0 +1,120 @@
+[
+  {
+    "id": "muscat", "name": "Muscat", "arabic": "مسقط",
+    "wilayats": [
+      {"id": "muscat", "name": "Muscat", "arabic": "مسقط"},
+      {"id": "mutrah", "name": "Mutrah", "arabic": "مطرح"},
+      {"id": "al-amrat", "name": "Al Amrat", "arabic": "العامرات"},
+      {"id": "bawshar", "name": "Bawshar", "arabic": "بوشر"},
+      {"id": "seeb", "name": "Seeb", "arabic": "السيب"},
+      {"id": "qurayyat", "name": "Qurayyat", "arabic": "قريات"}
+    ]
+  },
+  {
+    "id": "dhofar", "name": "Dhofar", "arabic": "ظفار",
+    "wilayats": [
+      {"id": "salalah", "name": "Salalah", "arabic": "صلالة"},
+      {"id": "taqah", "name": "Taqah", "arabic": "طاقة"},
+      {"id": "mirbat", "name": "Mirbat", "arabic": "مرباط"},
+      {"id": "rakhyut", "name": "Rakhyut", "arabic": "رخيوت"},
+      {"id": "thumrayt", "name": "Thumrayt", "arabic": "ثمريت"},
+      {"id": "dalkut", "name": "Dalkut", "arabic": "ضلكوت"},
+      {"id": "al-mazunah", "name": "Al Mazunah", "arabic": "المزيونة"},
+      {"id": "muqshin", "name": "Muqshin", "arabic": "مقشن"},
+      {"id": "shalim-and-hallaniyat", "name": "Shalim and the Hallaniyat Islands", "arabic": "شليم وجزر الحلانيات"},
+      {"id": "sadh", "name": "Sadh", "arabic": "سدح"}
+    ]
+  },
+  {
+    "id": "musandam", "name": "Musandam", "arabic": "مسندم",
+    "wilayats": [
+      {"id": "khasab", "name": "Khasab", "arabic": "خصب"},
+      {"id": "dibba", "name": "Dibba", "arabic": "دبا"},
+      {"id": "bukha", "name": "Bukha", "arabic": "بخاء"},
+      {"id": "madha", "name": "Madha", "arabic": "مدحاء"}
+    ]
+  },
+  {
+    "id": "al-buraimi", "name": "Al Buraimi", "arabic": "البريمي",
+    "wilayats": [
+      {"id": "al-buraimi", "name": "Al Buraimi", "arabic": "البريمي"},
+      {"id": "mahdah", "name": "Mahdah", "arabic": "محضة"},
+      {"id": "al-sunainah", "name": "Al Sunainah", "arabic": "السنينة"}
+    ]
+  },
+  {
+    "id": "ad-dakhiliyah", "name": "Ad Dakhiliyah", "arabic": "الداخلية",
+    "wilayats": [
+      {"id": "nizwa", "name": "Nizwa", "arabic": "نزوى"},
+      {"id": "al-jabal-al-akhdar", "name": "Al Jabal Al Akhdar", "arabic": "الجبل الأخضر"},
+      {"id": "bahla", "name": "Bahla", "arabic": "بهلاء"},
+      {"id": "manah", "name": "Manah", "arabic": "منح"},
+      {"id": "al-hamra", "name": "Al Hamra", "arabic": "الحمراء"},
+      {"id": "adam", "name": "Adam", "arabic": "أدم"},
+      {"id": "izki", "name": "Izki", "arabic": "إزكي"},
+      {"id": "samail", "name": "Samail", "arabic": "سمائل"},
+      {"id": "bidbid", "name": "Bidbid", "arabic": "بدبد"}
+    ]
+  },
+  {
+    "id": "north-al-batinah", "name": "North Al Batinah", "arabic": "شمال الباطنة",
+    "wilayats": [
+      {"id": "sohar", "name": "Sohar", "arabic": "صحار"},
+      {"id": "shinas", "name": "Shinas", "arabic": "شناص"},
+      {"id": "liwa", "name": "Liwa", "arabic": "لوى"},
+      {"id": "saham", "name": "Saham", "arabic": "صحم"},
+      {"id": "al-khaburah", "name": "Al Khaburah", "arabic": "الخابورة"},
+      {"id": "as-suwayq", "name": "As Suwayq", "arabic": "السويق"}
+    ]
+  },
+  {
+    "id": "south-al-batinah", "name": "South Al Batinah", "arabic": "جنوب الباطنة",
+    "wilayats": [
+      {"id": "rustaq", "name": "Rustaq", "arabic": "الرستاق"},
+      {"id": "al-awabi", "name": "Al Awabi", "arabic": "العوابي"},
+      {"id": "nakhal", "name": "Nakhal", "arabic": "نخل"},
+      {"id": "wadi-al-maawil", "name": "Wadi Al Maawil", "arabic": "وادي المعاول"},
+      {"id": "barka", "name": "Barka", "arabic": "بركاء"},
+      {"id": "al-musanaah", "name": "Al Musanaah", "arabic": "المصنعة"}
+    ]
+  },
+  {
+    "id": "south-ash-sharqiyah", "name": "South Ash Sharqiyah", "arabic": "جنوب الشرقية",
+    "wilayats": [
+      {"id": "sur", "name": "Sur", "arabic": "صور"},
+      {"id": "al-kamil-wal-wafi", "name": "Al Kamil Wal Wafi", "arabic": "الكامل والوافي"},
+      {"id": "jaalan-bani-bu-hasan", "name": "Jaalan Bani Bu Hasan", "arabic": "جعلان بني بو حسن"},
+      {"id": "jaalan-bani-bu-ali", "name": "Jaalan Bani Bu Ali", "arabic": "جعلان بني بو علي"},
+      {"id": "masirah", "name": "Masirah", "arabic": "مصيرة"}
+    ]
+  },
+  {
+    "id": "north-ash-sharqiyah", "name": "North Ash Sharqiyah", "arabic": "شمال الشرقية",
+    "wilayats": [
+      {"id": "ibra", "name": "Ibra", "arabic": "إبراء"},
+      {"id": "al-mudaybi", "name": "Al Mudaybi", "arabic": "المضيبي"},
+      {"id": "bidiyah", "name": "Bidiyah", "arabic": "بدية"},
+      {"id": "al-qabil", "name": "Al Qabil", "arabic": "القابل"},
+      {"id": "wadi-bani-khalid", "name": "Wadi Bani Khalid", "arabic": "وادي بني خالد"},
+      {"id": "dima-wa-at-taiyyin", "name": "Dima Wa At Taiyyin", "arabic": "دماء والطائيين"},
+      {"id": "sinaw", "name": "Sinaw", "arabic": "سناو"}
+    ]
+  },
+  {
+    "id": "adh-dhahirah", "name": "Adh Dhahirah", "arabic": "الظاهرة",
+    "wilayats": [
+      {"id": "ibri", "name": "Ibri", "arabic": "عبري"},
+      {"id": "yanqul", "name": "Yanqul", "arabic": "ينقل"},
+      {"id": "dank", "name": "Dank", "arabic": "ضنك"}
+    ]
+  },
+  {
+    "id": "al-wusta", "name": "Al Wusta", "arabic": "الوسطى",
+    "wilayats": [
+      {"id": "hayma", "name": "Hayma", "arabic": "هيما"},
+      {"id": "mahout", "name": "Mahout", "arabic": "محوت"},
+      {"id": "duqm", "name": "Duqm", "arabic": "الدقم"},
+      {"id": "al-jazer", "name": "Al Jazer", "arabic": "الجازر"}
+    ]
+  }
+]

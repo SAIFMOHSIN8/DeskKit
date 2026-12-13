@@ -102,6 +102,11 @@ api.MapPost("/orders", async (CheckoutInput input, HttpContext context, StoreDb 
         return Bad("Enter exactly 8 digits after +968.");
     }
 
+    if (OmanLocations.Find(input.GovernorateId, input.WilayatId) is null)
+    {
+        return Bad("Select an Oman governorate and a wilayat within it.");
+    }
+
     if (input.WhatsAppReceipt && whatsApp.Enabled && !whatsApp.Accepts(phone))
     {
         return Bad("WhatsApp is available only for the configured test phone. Uncheck the option or use that number.");
@@ -158,6 +163,7 @@ api.MapPost("/orders", async (CheckoutInput input, HttpContext context, StoreDb 
     var order = new Order
     {
         CustomerName = name, Phone = phone, Address = address, CustomerGoogleId = customer?.Id,
+        GovernorateId = input.GovernorateId, WilayatId = input.WilayatId,
         WhatsAppStage = input.WhatsAppReceipt && whatsApp.Accepts(phone) ? WhatsAppStage.ReceiptPending : null,
         WhatsAppArabic = input.Language == "ar",
     };
@@ -281,7 +287,8 @@ static IResult Bad(string message) => Results.BadRequest(new { message });
 
 record CheckoutInput(
     string? Phone, List<CartLine>? Items, string? Name = null, string? Address = null, bool UseGoogleAccount = false,
-    bool PayOnline = false, bool WhatsAppReceipt = false, string? Language = null);
+    bool PayOnline = false, bool WhatsAppReceipt = false, string? Language = null,
+    string? GovernorateId = null, string? WilayatId = null);
 record CartLine(int ProductId, int Quantity);
 record RegisterInput(string? StoreName, string? Email, string? Password);
 record LoginInput(string? Email, string? Password);
@@ -293,6 +300,7 @@ internal static class OrderReceipt
         orderId = $"DK-{order.Id:D4}",
         name = order.CustomerName,
         order.Phone,
+        location = OmanLocations.Find(order.GovernorateId, order.WilayatId),
         order.Total,
         paidOnline = order.PaidAt.HasValue,
         items = order.Items.Select(item => new { item.ProductName, item.VendorName, item.Quantity, item.UnitPrice }),

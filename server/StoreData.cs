@@ -37,6 +37,8 @@ public sealed class Order
     public string CustomerName { get; set; } = "";
     public string Phone { get; set; } = "";
     public string Address { get; set; } = "";
+    public string? GovernorateId { get; set; }
+    public string? WilayatId { get; set; }
     public decimal Total { get; set; }
     public DateTimeOffset PlacedAt { get; set; } = DateTimeOffset.UtcNow;
     public DateTimeOffset? CancelledAt { get; set; }
@@ -111,6 +113,10 @@ public sealed class StoreDb(DbContextOptions<StoreDb> options) : IdentityDbConte
         IF COL_LENGTH(N'dbo.Orders', N'WhatsAppStage') IS NULL
             ALTER TABLE dbo.Orders ADD WhatsAppStage int NULL,
                 WhatsAppArabic bit NOT NULL CONSTRAINT DF_Orders_WhatsAppArabic DEFAULT (0);
+        IF COL_LENGTH(N'dbo.Orders', N'GovernorateId') IS NULL
+            ALTER TABLE dbo.Orders ADD GovernorateId nvarchar(40) NULL;
+        IF COL_LENGTH(N'dbo.Orders', N'WilayatId') IS NULL
+            ALTER TABLE dbo.Orders ADD WilayatId nvarchar(40) NULL;
         COMMIT TRANSACTION;
         """);
 
@@ -125,6 +131,8 @@ public sealed class StoreDb(DbContextOptions<StoreDb> options) : IdentityDbConte
         model.Entity<Product>().Property(product => product.StockQuantity).IsConcurrencyToken();
         model.Entity<Product>().HasIndex(product => product.Sku).IsUnique();
         model.Entity<ProductPhoto>().Property(photo => photo.ContentType).HasMaxLength(32);
+        model.Entity<Order>().Property(order => order.GovernorateId).HasMaxLength(40);
+        model.Entity<Order>().Property(order => order.WilayatId).HasMaxLength(40);
         model.Entity<Order>().Property(order => order.CustomerGoogleId).HasMaxLength(255);
         model.Entity<Order>().Property(order => order.ThawaniSessionId).HasMaxLength(128);
         model.Entity<Order>().HasIndex(order => order.ThawaniReference).IsUnique();
