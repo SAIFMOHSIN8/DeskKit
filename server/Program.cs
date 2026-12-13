@@ -72,7 +72,7 @@ api.MapGet("/product-photos/{id:guid}", async (Guid id, HttpContext context, Sto
 api.MapGet("/products", async (StoreDb db) =>
     await db.Products.AsNoTracking().Where(product => !product.IsHidden).OrderBy(product => product.Id)
         .Select(product => new CatalogProduct(product.Id, product.Sku, product.Vendor.StoreName,
-            product.Category, product.Name, product.Description, product.Price, product.ImageUrl))
+            product.Category, product.Name, product.Description, product.Price, product.ImageUrl, product.StockQuantity))
         .ToListAsync());
 
 api.MapPost("/orders", async (CheckoutInput input, HttpContext context, StoreDb db) =>

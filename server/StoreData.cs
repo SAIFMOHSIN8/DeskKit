@@ -111,7 +111,7 @@ public sealed class StoreDb(DbContextOptions<StoreDb> options) : IdentityDbConte
 
 public sealed record CatalogProduct(
     int Id, string Sku, string VendorName, string Category, string Name, string Description,
-    decimal Price, string ImageUrl
+    decimal Price, string ImageUrl, int? StockQuantity = null
 );
 
 public sealed record SellerProduct(
