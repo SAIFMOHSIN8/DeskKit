@@ -27,6 +27,7 @@ export const arabic = {
   'Out of stock': 'نفد المخزون',
   'Stock not confirmed': 'المخزون غير مؤكد',
   'Available quantity {count}': 'الكمية المتاحة {count}',
+  'Stock changed. Review your cart and try again.': 'تغيّر المخزون. راجع سلّتك وحاول مجددًا.',
   'Add to cart': 'أضف إلى السلة',
   'Added to cart': 'أُضيف المنتج إلى السلة',
   'Continue shopping': 'تابع التسوّق',

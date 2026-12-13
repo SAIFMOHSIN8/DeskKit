@@ -39,7 +39,9 @@ async function api(path, payload, method = 'POST') {
   }
   const result = await response.json().catch(() => null)
   if (!response.ok || (response.status !== 204 && result === null)) {
-    throw new Error(result?.message ?? 'DeskKit could not reach the server. Try again shortly.')
+    const problem = new Error(result?.message ?? 'DeskKit could not reach the server. Try again shortly.')
+    problem.stockConflict = result?.stockConflict
+    throw problem
   }
   return result
 }
@@ -234,7 +236,14 @@ function App() {
     setBusy(true); setError('')
     const formData = Object.fromEntries(new FormData(event.currentTarget))
     try { await onSuccess(await api(action, await transform(formData), method)) }
-    catch (problem) { setError(problem.message) }
+    catch (problem) {
+      if (problem.stockConflict) {
+        const { sku, availableQuantity } = problem.stockConflict
+        catalogRequest.current++
+        setProducts(previous => previous.map(product => product.sku === sku ? { ...product, stockQuantity: availableQuantity } : product))
+      }
+      setError(problem.message)
+    }
     finally { setBusy(false) }
   }
 
