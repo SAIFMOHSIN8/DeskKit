@@ -39,6 +39,7 @@ public sealed class Order
     public string Address { get; set; } = "";
     public decimal Total { get; set; }
     public DateTimeOffset PlacedAt { get; set; } = DateTimeOffset.UtcNow;
+    public DateTimeOffset? CancelledAt { get; set; }
     public List<OrderItem> Items { get; set; } = [];
 }
 
@@ -93,6 +94,8 @@ public sealed class StoreDb(DbContextOptions<StoreDb> options) : IdentityDbConte
                 CONSTRAINT DF_OrderItems_StockReserved DEFAULT (0);
         IF COL_LENGTH(N'dbo.Orders', N'CustomerGoogleId') IS NULL
             ALTER TABLE dbo.Orders ADD CustomerGoogleId nvarchar(255) NULL;
+        IF COL_LENGTH(N'dbo.Orders', N'CancelledAt') IS NULL
+            ALTER TABLE dbo.Orders ADD CancelledAt datetimeoffset NULL;
         COMMIT TRANSACTION;
         """);
 
