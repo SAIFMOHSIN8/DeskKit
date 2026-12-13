@@ -116,7 +116,7 @@ public sealed record CatalogProduct(
 
 public sealed record SellerProduct(
     int Id, string Sku, string VendorName, string Category, string Name, string Description,
-    decimal Price, string ImageUrl, bool IsHidden
+    decimal Price, string ImageUrl, bool IsHidden, int? StockQuantity
 );
 
 public static class StoreSeeder

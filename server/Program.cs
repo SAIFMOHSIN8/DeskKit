@@ -197,7 +197,8 @@ vendors.MapGet("/products", async (HttpContext context, UserManager<Vendor> user
     return await db.Products.AsNoTracking().Where(product => product.VendorId == vendorId)
         .OrderByDescending(product => product.Id)
         .Select(product => new SellerProduct(product.Id, product.Sku, product.Vendor.StoreName,
-            product.Category, product.Name, product.Description, product.Price, product.ImageUrl, product.IsHidden))
+            product.Category, product.Name, product.Description, product.Price, product.ImageUrl, product.IsHidden,
+            product.StockQuantity))
         .ToListAsync();
 }).RequireAuthorization();
 

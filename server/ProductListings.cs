@@ -5,15 +5,16 @@ internal static class ProductListings
 {
     private static SellerProduct Describe(Product product, string storeName) => new(
         product.Id, product.Sku, storeName, product.Category, product.Name, product.Description,
-        product.Price, product.ImageUrl, product.IsHidden);
+        product.Price, product.ImageUrl, product.IsHidden, product.StockQuantity);
 
     public static async Task<IResult> Create(
         ProductInput input, HttpContext context, UserManager<Vendor> users, StoreDb db)
     {
         var vendor = await users.GetUserAsync(context.User);
         if (vendor is null) return Results.Unauthorized();
+        if (input.StockQuantity is not int stock || stock < 0) return InvalidStock();
 
-        var product = new Product { VendorId = vendor.Id, Sku = Guid.NewGuid().ToString("N") };
+        var product = new Product { VendorId = vendor.Id, Sku = Guid.NewGuid().ToString("N"), StockQuantity = stock };
         if (input.CopyFromProductId is int sourceId)
         {
             var source = await OwnedProduct(db, vendor.Id, sourceId);
@@ -39,13 +40,18 @@ internal static class ProductListings
 
         var product = await OwnedProduct(db, vendor.Id, id);
         if (product is null) return Missing();
+        if (input.StockQuantity is int stock)
+        {
+            if (stock < 0) return InvalidStock();
+            if (product.StockQuantity != input.ExpectedStockQuantity) return StockChanged();
+            product.StockQuantity = stock;
+        }
         var photo = input.Photo is null ? null : ProductPhotos.Read(input.Photo);
         if (input.Photo is not null && photo is null) return InvalidPhoto();
         if (!UpdateDetails(product, input, photo)) return InvalidDetails();
         if (photo is not null) db.ProductPhotos.Add(photo);
 
-        await db.SaveChangesAsync();
-        return Results.Ok(Describe(product, vendor.StoreName));
+        return await SaveEdit(db, product, vendor.StoreName);
     }
 
     public static async Task<IResult> SetVisibility(
@@ -57,8 +63,20 @@ internal static class ProductListings
         var product = await OwnedProduct(db, vendor.Id, id);
         if (product is null) return Missing();
         product.IsHidden = input.IsHidden;
-        await db.SaveChangesAsync();
-        return Results.Ok(Describe(product, vendor.StoreName));
+        return await SaveEdit(db, product, vendor.StoreName);
+    }
+
+    private static async Task<IResult> SaveEdit(StoreDb db, Product product, string storeName)
+    {
+        try
+        {
+            await db.SaveChangesAsync();
+            return Results.Ok(Describe(product, storeName));
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            return StockChanged();
+        }
     }
 
     private static Task<Product?> OwnedProduct(StoreDb db, string vendorId, int id) =>
@@ -111,11 +129,21 @@ internal static class ProductListings
         message = "Choose a JPG, PNG, or WebP image up to 5 MB."
     });
 
+    private static IResult InvalidStock() => Results.BadRequest(new
+    {
+        message = "Enter a whole stock quantity of zero or more."
+    });
+
+    private static IResult StockChanged() => Results.Conflict(new
+    {
+        message = "Stock changed while you were editing. Reopen the product and try again."
+    });
+
     private static IResult Missing() => Results.NotFound(new { message = "Product not found." });
 }
 
 internal sealed record ProductInput(
     string? Name, string? Category, string? Description, decimal Price, string? ImageUrl,
-    int? CopyFromProductId = null, string? Photo = null);
+    int? CopyFromProductId = null, string? Photo = null, int? StockQuantity = null, int? ExpectedStockQuantity = null);
 
 internal sealed record ProductVisibility(bool IsHidden);
