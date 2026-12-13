@@ -72,7 +72,7 @@ function receiptPages(receipt, { t, money, rtl, productName }) {
     if (pages.length === 1) {
       detail('Full name', receipt.name)
       detail('Phone number', receipt.phone, 'ltr')
-      detail('Payment', t('Cash on delivery'))
+      detail('Payment', t(receipt.paidOnline ? 'Paid online (test)' : 'Cash on delivery'))
     }
     y += 13
     text(t('Item'), margin, y, { weight: 700 })
@@ -112,7 +112,7 @@ function receiptPages(receipt, { t, money, rtl, productName }) {
 
   if (y + 32 > bottom) beginPage()
   rule(y)
-  text(t('Total due on delivery'), margin, y + 25, { size: 15, weight: 700 })
+  text(t(receipt.paidOnline ? 'Total paid (test)' : 'Total due on delivery'), margin, y + 25, { size: 15, weight: 700 })
   text(money(receipt.total), width - margin, y + 25, { size: 15, weight: 700, align: 'end' })
 
   return pages.map((page, index) => {

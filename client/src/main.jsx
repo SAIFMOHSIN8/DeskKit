@@ -18,6 +18,12 @@ const sorted = products => [...products].sort((a, b) => {
 })
 const go = page => { location.hash = page === 'shop' ? '' : page }
 const phonePrefix = '+968'
+const pendingPaymentKey = 'deskkit-pending-payment'
+
+function readPendingPayment() {
+  try { return JSON.parse(sessionStorage.getItem(pendingPaymentKey)) }
+  catch { return null }
+}
 const phoneWarning = 'Enter exactly 8 digits after +968.'
 const arabicDigits = '٠١٢٣٤٥٦٧٨٩۰۱۲۳۴۵۶۷۸۹'
 const normalizePhone = value => {
@@ -141,6 +147,14 @@ function App() {
   const [filter, setFilter] = useState('All products')
   const [search, setSearch] = useState('')
   const [receipt, setReceipt] = useState(null)
+  const [onlineAvailable, setOnlineAvailable] = useState(false)
+  const [paymentMethod, setPaymentMethod] = useState('delivery')
+  const [pendingPayment, setPendingPayment] = useState(readPendingPayment)
+  const [paymentResult, setPaymentResult] = useState(null)
+  const [paymentCheck, setPaymentCheck] = useState(0)
+  const paymentReference = /^payment\/([a-f0-9]{32})$/.exec(page)?.[1]
+  const checkedPayment = paymentResult?.reference === paymentReference ? paymentResult : null
+  const currentReceipt = paymentReference ? checkedPayment?.receipt : receipt
   const [vendor, setVendor] = useState(null)
   const [sellerItems, setSellerItems] = useState([])
   const [changingVisibility, setChangingVisibility] = useState(null)
@@ -180,6 +194,7 @@ function App() {
     }
     window.addEventListener('hashchange', update)
     void loadCatalog()
+    api('payments/options').then(options => setOnlineAvailable(options.online)).catch(() => {})
     api('vendors/me').then(setVendor).catch(() => {})
     return () => window.removeEventListener('hashchange', update)
   }, [])
@@ -202,6 +217,36 @@ function App() {
     const timeout = setTimeout(() => setNotice(''), 2400)
     return () => clearTimeout(timeout)
   }, [notice])
+
+  useEffect(() => {
+    if (!paymentReference) return
+    let active = true
+    api('payments/status', { reference: paymentReference }).then(result => {
+      if (!active) return
+      setPaymentResult({ reference: paymentReference, ...result })
+      const saved = readPendingPayment()
+      if (result.status === 'pending' || saved?.reference !== paymentReference) return
+      sessionStorage.removeItem(pendingPaymentKey)
+      setPendingPayment(null)
+      if (result.status === 'paid') {
+        setCart(previous => {
+          const next = { ...previous }
+          for (const [sku, quantity] of Object.entries(saved.items)) {
+            if (next[sku] === quantity) delete next[sku]
+          }
+          return next
+        })
+      }
+    }).catch(problem => {
+      if (active) setPaymentResult({ reference: paymentReference, error: problem.message })
+    })
+    return () => { active = false }
+  }, [paymentReference, paymentCheck])
+
+  function retryPaymentCheck() {
+    setPaymentResult(null)
+    setPaymentCheck(previous => previous + 1)
+  }
 
   const [sellerAction, productId] = page.split('/')
   const managingProduct = ['edit', 'duplicate'].includes(sellerAction)
@@ -248,7 +293,7 @@ function App() {
   }
 
   function submitOrder(event, useGoogleAccount) {
-    if (stockIssues.length) {
+    if (stockIssues.length || pendingPayment) {
       event.preventDefault()
       return
     }
@@ -261,6 +306,13 @@ function App() {
     }
 
     return submit(event, 'orders', result => {
+      if (result.checkoutUrl) {
+        const pending = { reference: result.reference, items: Object.fromEntries(items.map(item => [item.sku, item.quantity])) }
+        sessionStorage.setItem(pendingPaymentKey, JSON.stringify(pending))
+        setPendingPayment(pending)
+        location.assign(result.checkoutUrl)
+        return
+      }
       setReceipt(result)
       setCart({})
       setName('')
@@ -269,7 +321,7 @@ function App() {
       setPhoneChecked(false)
       go('confirmation')
     }, () => ({
-      name: name.trim(), phone: phonePrefix + phone, useGoogleAccount,
+      name: name.trim(), phone: phonePrefix + phone, useGoogleAccount, payOnline: paymentMethod === 'online',
       items: items.map(item => ({ productId: item.id, quantity: item.quantity })),
     }))
   }
@@ -277,7 +329,7 @@ function App() {
   function exportReceipt() {
     setError('')
     try {
-      downloadReceipt(receipt, { t, money, rtl, productName: receiptProductName })
+      downloadReceipt(currentReceipt, { t, money, rtl, productName: receiptProductName })
     } catch {
       setError('Could not download the receipt. Try again.')
     }
@@ -311,7 +363,8 @@ function App() {
       </div></div><strong>{money(item.price * item.quantity)}</strong></div>)}</section>)}</div>
   const summary = <aside className="panel summary"><h2>{t('Order summary')}</h2>
     <p><span>{rtl ? t('Items in cart') + ' ' + count : count + (count === 1 ? ' item' : ' items')}</span><strong>{money(total)}</strong></p>
-    <p><span>{t('Payment')}</span><span>{t('Cash on delivery')}</span></p><p className="due"><strong>{t('Total due')}</strong><strong>{money(total)}</strong></p>
+    {page === 'checkout' && <p><span>{t('Payment')}</span><span>{t(paymentMethod === 'online' ? 'Pay online (test)' : 'Cash on delivery')}</span></p>}
+    <p className="due"><strong>{t('Total due')}</strong><strong>{money(total)}</strong></p>
     {page === 'cart' && (stockIssues.length ? <button className="primary wide" disabled>{t('Place order')}</button> :
       <a className="primary wide" href="#checkout">{t('Place order')} <span>{rtl ? '←' : '→'}</span></a>)}
   </aside>
@@ -358,6 +411,7 @@ function App() {
       {page === 'cart' && <section className="inner"><a className="back" href="#">{backArrow} {t('Continue shopping')}</a><h1>{t('Your cart')}</h1>
         {items.length ? <div className="columns">{orderItems}{summary}</div> : <p>{t('Your cart is empty.')} <a href="#">{t('Browse the catalog')}</a>.</p>}</section>}
       {page === 'checkout' && <section className="inner"><a className="back" href="#cart">{backArrow} {t('Back to cart')}</a><h1>{t('Confirm your order')}</h1>
+        {pendingPayment && <p><a href={`#payment/${pendingPayment.reference}`}>{t('Check your pending payment')}</a></p>}
         {stockIssues.length > 0 && <ul className="error checkout-stock-issues" role="alert">
           {stockIssues.map(item => <li key={item.id}><bdi>{item.name}</bdi> · {stockWarning(item)}</li>)}
         </ul>}
@@ -381,26 +435,47 @@ function App() {
               </label>
               {showPhoneWarning && <p id="phone-warning" className="error" role="alert">{t(phoneWarning)}</p>}
               <p id="phone-help" className="muted">{t('We’ll use this number to contact you about your order and delivery.')}</p>
-              {errorMessage}<button className="primary wide" disabled={busy || switching || preview || stockIssues.length > 0}>{t(busy ? 'Confirming order…' : 'Confirm order')}</button>
+              {onlineAvailable && <label>{t('Payment method')}
+                <select value={paymentMethod} onChange={event => setPaymentMethod(event.target.value)}>
+                  <option value="delivery">{t('Cash on delivery')}</option>
+                  <option value="online">{t('Pay online (test)')}</option>
+                </select>
+              </label>}
+              {paymentMethod === 'online' && <p className="muted">{t('Use a Thawani test card for this payment.')}</p>}
+              {errorMessage}
+              <button className="primary wide" disabled={busy || switching || preview || !!pendingPayment || stockIssues.length > 0}>
+                {t(busy ? 'Confirming order…' : paymentMethod === 'online' ? 'Continue to Thawani' : 'Confirm order')}
+              </button>
               {preview && <p className="muted">{t('Connect the DeskKit server to place an order.')}</p>}
             </form>}
           </CheckoutAccess>
           {summary}
         </div> : <p>{t('Your cart is empty.')} <a href="#">{t('Browse the catalog')}</a>.</p>}</section>}
-      {page === 'confirmation' && <section className="inner narrow"><div className="panel receipt">
-        <h1>{t(receipt ? 'Order confirmed' : 'Order confirmation')}</h1>
-        {receipt ? <><p>{t('Order')} <strong><bdi>#{receipt.orderId}</bdi></strong></p><p>{t('A DeskKit representative will contact you shortly to review your order, share your receipt, and arrange delivery.')}</p>
+      {(page === 'confirmation' || paymentReference) && <section className="inner narrow"><div className="panel receipt">
+        <h1>{t(currentReceipt ? 'Order confirmed' : 'Order confirmation')}</h1>
+        {currentReceipt ? <><p>{t('Order')} <strong><bdi>#{currentReceipt.orderId}</bdi></strong></p><p>{t('A DeskKit representative will contact you shortly to review your order, share your receipt, and arrange delivery.')}</p>
           <dl className="receipt-contact">
-            <div><dt>{t('Full name')}</dt><dd><bdi>{receipt.name}</bdi></dd></div>
-            <div><dt>{t('Phone number')}</dt><dd><bdi dir="ltr">{receipt.phone}</bdi></dd></div>
+            <div><dt>{t('Full name')}</dt><dd><bdi>{currentReceipt.name}</bdi></dd></div>
+            <div><dt>{t('Phone number')}</dt><dd><bdi dir="ltr">{currentReceipt.phone}</bdi></dd></div>
           </dl>
-          {Object.entries(group(receipt.items, item => item.vendorName)).map(([name, rows]) => <div className="receipt-group" key={name}><strong><bdi>{name}</bdi></strong>
+          {Object.entries(group(currentReceipt.items, item => item.vendorName)).map(([name, rows]) => <div className="receipt-group" key={name}><strong><bdi>{name}</bdi></strong>
             {rows.map(item => <p key={item.productName}><span>{item.quantity} × <bdi>{receiptProductName(item)}</bdi></span> <strong>{money(item.quantity * item.unitPrice)}</strong></p>)}</div>)}
-          <p className="due">{t('Total due on delivery')} <strong>{money(receipt.total)}</strong></p></> : <p>{t('Place an order to view your receipt.')}</p>}
+          <p className="due">{t(currentReceipt.paidOnline ? 'Total paid (test)' : 'Total due on delivery')} <strong>{money(currentReceipt.total)}</strong></p></> : paymentReference ? <>
+          <p role="status">{t(checkedPayment?.error ?? (
+            checkedPayment?.status === 'cancelled' ? 'The test payment was cancelled or expired. Your cart is ready to try again.'
+              : checkedPayment ? 'Your test payment is still pending.' : 'Checking your test payment…'
+          ))}</p>
+          <div className="receipt-actions">
+            {checkedPayment?.checkoutUrl && <a className="primary" href={checkedPayment.checkoutUrl}>{t('Return to Thawani')}</a>}
+            {checkedPayment && checkedPayment.status !== 'cancelled' &&
+              <button type="button" className="back" onClick={retryPaymentCheck}>{t('Check payment status')}</button>}
+            {checkedPayment?.status === 'cancelled' && <a className="primary" href="#checkout">{t('Back to checkout')}</a>}
+          </div>
+        </> : <p>{t('Place an order to view your receipt.')}</p>}
         {errorMessage}
         <div className="receipt-actions">
-          {receipt && <button type="button" className="primary" onClick={exportReceipt}>{t('Download receipt (PDF)')}</button>}
-          <a className={receipt ? 'back' : 'primary'} href="#">{t('Continue shopping')}</a>
+          {currentReceipt && <button type="button" className="primary" onClick={exportReceipt}>{t('Download receipt (PDF)')}</button>}
+          <a className={currentReceipt ? 'back' : 'primary'} href="#">{t('Continue shopping')}</a>
         </div>
       </div></section>}
       {(page === 'register' || page === 'login') && <section className="inner narrow">
