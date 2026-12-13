@@ -148,6 +148,7 @@ function App() {
   const [search, setSearch] = useState('')
   const [receipt, setReceipt] = useState(null)
   const [onlineAvailable, setOnlineAvailable] = useState(false)
+  const [whatsAppAvailable, setWhatsAppAvailable] = useState(false)
   const [paymentMethod, setPaymentMethod] = useState('delivery')
   const [pendingPayment, setPendingPayment] = useState(readPendingPayment)
   const [paymentResult, setPaymentResult] = useState(null)
@@ -195,6 +196,7 @@ function App() {
     window.addEventListener('hashchange', update)
     void loadCatalog()
     api('payments/options').then(options => setOnlineAvailable(options.online)).catch(() => {})
+    api('whatsapp/options').then(options => setWhatsAppAvailable(options.enabled)).catch(() => {})
     api('vendors/me').then(setVendor).catch(() => {})
     return () => window.removeEventListener('hashchange', update)
   }, [])
@@ -320,8 +322,9 @@ function App() {
       setPhone('')
       setPhoneChecked(false)
       go('confirmation')
-    }, () => ({
+    }, formData => ({
       name: name.trim(), phone: phonePrefix + phone, useGoogleAccount, payOnline: paymentMethod === 'online',
+      whatsAppReceipt: formData.whatsappReceipt === 'on', language,
       items: items.map(item => ({ productId: item.id, quantity: item.quantity })),
     }))
   }
@@ -435,6 +438,10 @@ function App() {
               </label>
               {showPhoneWarning && <p id="phone-warning" className="error" role="alert">{t(phoneWarning)}</p>}
               <p id="phone-help" className="muted">{t('We’ll use this number to contact you about your order and delivery.')}</p>
+              {whatsAppAvailable && <label className="whatsapp-opt-in">
+                <input name="whatsappReceipt" type="checkbox" />
+                <span>{t('Send my order confirmation and PDF receipt to this number on WhatsApp (test).')}</span>
+              </label>}
               {onlineAvailable && <label>{t('Payment method')}
                 <select value={paymentMethod} onChange={event => setPaymentMethod(event.target.value)}>
                   <option value="delivery">{t('Cash on delivery')}</option>

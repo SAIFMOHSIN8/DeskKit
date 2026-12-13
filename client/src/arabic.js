@@ -45,6 +45,7 @@ export const arabic = {
   'Order summary': 'ملخّص الطلب',
   'Items in cart': 'عدد المنتجات',
   Payment: 'الدفع',
+  'Send my order confirmation and PDF receipt to this number on WhatsApp (test).': 'أرسل تأكيد طلبي وإيصال PDF إلى هذا الرقم عبر واتساب (تجريبي).',
   'Payment method': 'طريقة الدفع',
   'Pay online (test)': 'الدفع الإلكتروني (تجريبي)',
   'Paid online (test)': 'مدفوع إلكترونيًا (تجريبي)',
