@@ -33,9 +33,19 @@ For a hosted deployment, build the Dockerfile, expose port 8080 and provide `Con
 1. In Google Cloud, configure the OAuth consent screen and create a **Web application** OAuth client. If your consent screen is in testing mode, add the Google account you will use as a test user.
 2. Add `http://localhost:8080/signin-google` to **Authorized redirect URIs**. Use `localhost:8080` consistently when testing. For a hosted site, add its exact HTTPS URL ending in `/signin-google`. If using a reverse proxy, configure the app to recognize the original HTTPS scheme through a trusted proxy.
 3. Set `DESKKIT_GOOGLE_CLIENT_ID` and `DESKKIT_GOOGLE_CLIENT_SECRET` in your local `.env`, then run `docker compose up --build -d web`. For a hosted app, set `Google__ClientId` and `Google__ClientSecret` as deployment secrets. Keep the secret out of Git.
-4. Add an item to the cart and proceed to checkout. Test **Continue with Google** and **Continue as a guest**. Both paths ask for a phone number and keep cash on delivery. Test that the cart survives the Google redirect and the order receipt still appears after confirmation.
+4. Add an item to the cart and proceed to checkout. Test **Continue with Google** and **Continue as a guest**. Both paths ask for a phone number and support cash on delivery. Test that the cart survives the Google redirect and the order receipt still appears after confirmation.
 
 Guest checkout works with these credentials left blank. Google signs customers into checkout using a separate browser session from seller sign-in. Only the Google account identifier is linked to a signed-in order. The database adds that optional field automatically when the app first starts.
+
+## Optional Thawani test payments
+
+1. Get your test secret key, publishable key, and test card from the [Thawani developer portal](https://thawani.om/developers).
+2. Set `DESKKIT_THAWANI_UAT_SECRET_KEY` and `DESKKIT_THAWANI_UAT_PUBLISHABLE_KEY` in your local `.env`. The return origin defaults to `http://localhost:8080`. For a hosted test deployment, set `DESKKIT_THAWANI_RETURN_ORIGIN` to its HTTPS origin, with no path. If Thawani requires an HTTPS return URL, use an HTTPS test deployment or tunnel and open DeskKit at that same origin.
+3. Rebuild with `docker compose up --build -d web`. In checkout, select **Pay online (test)** and complete payment with the Thawani test card. DeskKit retrieves the session from Thawani and verifies the amount and order reference before confirming the order.
+4. Test both guest and Google checkout if Google is configured. Cancel one payment and check that the cart remains available. An unpaid, still-open session can be resumed through **Check your pending payment** in checkout. DeskKit checks pending sessions in the background and releases reserved stock when Thawani confirms cancellation or the unpaid session expires.
+
+The online option appears only when both test keys and a valid return origin are configured. DeskKit only contacts Thawani's UAT host. Keep test keys out of Git. The order list and sales reports show online orders after payment has been verified.
+
 
 ## Stock and order cancellation
 

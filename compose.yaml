@@ -8,6 +8,9 @@ services:
       ConnectionStrings__DeskKit: "${DESKKIT_SQL_CONNECTION:-Server=db,1433;Database=DeskKit;User Id=sa;Password=${MSSQL_SA_PASSWORD};Encrypt=True;TrustServerCertificate=True}"
       Google__ClientId: "${DESKKIT_GOOGLE_CLIENT_ID:-}"
       Google__ClientSecret: "${DESKKIT_GOOGLE_CLIENT_SECRET:-}"
+      Thawani__SecretKey: "${DESKKIT_THAWANI_UAT_SECRET_KEY:-}"
+      Thawani__PublishableKey: "${DESKKIT_THAWANI_UAT_PUBLISHABLE_KEY:-}"
+      Thawani__ReturnOrigin: "${DESKKIT_THAWANI_RETURN_ORIGIN:-http://localhost:8080}"
       Orders__CancellationOperatorId: "${DESKKIT_CANCELLATION_OPERATOR_ID:-}"
     depends_on:
       db:
