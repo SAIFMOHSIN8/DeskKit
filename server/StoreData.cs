@@ -52,6 +52,7 @@ public sealed class OrderItem
     public string VendorName { get; set; } = "";
     public int Quantity { get; set; }
     public decimal UnitPrice { get; set; }
+    public bool StockReserved { get; set; }
     public DateTimeOffset? ReadyForPickupAt { get; set; }
 }
 
@@ -87,6 +88,9 @@ public sealed class StoreDb(DbContextOptions<StoreDb> options) : IdentityDbConte
                 CONSTRAINT CK_Products_StockQuantity CHECK (StockQuantity >= 0);
         IF COL_LENGTH(N'dbo.OrderItems', N'ReadyForPickupAt') IS NULL
             ALTER TABLE dbo.OrderItems ADD ReadyForPickupAt datetimeoffset NULL;
+        IF COL_LENGTH(N'dbo.OrderItems', N'StockReserved') IS NULL
+            ALTER TABLE dbo.OrderItems ADD StockReserved bit NOT NULL
+                CONSTRAINT DF_OrderItems_StockReserved DEFAULT (0);
         IF COL_LENGTH(N'dbo.Orders', N'CustomerGoogleId') IS NULL
             ALTER TABLE dbo.Orders ADD CustomerGoogleId nvarchar(255) NULL;
         COMMIT TRANSACTION;
