@@ -10,6 +10,7 @@ import './style.css'
 
 const categories = ['Monitors', 'Keyboards', 'Mice', 'Desk Accessories', 'Connectivity']
 const group = (items, vendor) => Object.groupBy(items, vendor)
+const cartLimit = product => Math.min(20, product.stockQuantity ?? 20)
 const sorted = products => [...products].sort((a, b) => {
   const rank = product => seed.findIndex(row => row.sku === product.sku)
   const left = rank(a), right = rank(b)
@@ -194,10 +195,13 @@ function App() {
     [product.name, product.vendorName, product.category, product.description, productText(product).name,
       productText(product).description, t(product.category)].join(' ').toLowerCase().includes(search.trim().toLowerCase()))
 
-  function changeQuantity(id, amount) {
+  function changeQuantity(product, amount) {
     setCart(previous => {
+      const id = product.sku
+      const current = previous[id] ?? 0
+      if (amount > 0 && current >= cartLimit(product)) return previous
       const next = { ...previous }
-      const quantity = Math.min(20, (next[id] || 0) + amount)
+      const quantity = current + amount
       if (quantity > 0) next[id] = quantity
       else delete next[id]
       return next
@@ -266,10 +270,10 @@ function App() {
   const orderItems = <div className="groups">{Object.entries(group(items, item => item.vendorName)).map(([name, rows]) =>
     <section className="vendor-group" key={name}><h2><bdi>{name}</bdi></h2>{rows.map(item => <div className="cart-line" key={item.id}>
       <ProductImage product={item} category={t(item.category)} /><div><strong dir="auto">{item.name}</strong><div className="muted">{money(item.price)}</div>
-      <div className="qty"><button aria-label={t('Decrease quantity') + ' – ' + item.name} onClick={() => changeQuantity(item.sku, -1)}>−</button>
+      <div className="qty"><button aria-label={t('Decrease quantity') + ' – ' + item.name} onClick={() => changeQuantity(item, -1)}>−</button>
         <span aria-label={t('Quantity')}>{item.quantity}</span>
-        <button aria-label={t('Increase quantity') + ' – ' + item.name} disabled={item.quantity >= 20} onClick={() => changeQuantity(item.sku, 1)}>+</button>
-        <button className="remove" onClick={() => changeQuantity(item.sku, -item.quantity)}>{t('Remove')}</button>
+        <button aria-label={t('Increase quantity') + ' – ' + item.name} disabled={item.quantity >= cartLimit(item)} onClick={() => changeQuantity(item, 1)}>+</button>
+        <button className="remove" onClick={() => changeQuantity(item, -item.quantity)}>{t('Remove')}</button>
       </div></div><strong>{money(item.price * item.quantity)}</strong></div>)}</section>)}</div>
   const summary = <aside className="panel summary"><h2>{t('Order summary')}</h2>
     <p><span>{rtl ? t('Items in cart') + ' ' + count : count + (count === 1 ? ' item' : ' items')}</span><strong>{money(total)}</strong></p>
@@ -300,12 +304,20 @@ function App() {
           <div className="filters" aria-label={t('Product categories')}>{['All products', ...categories].map(category =>
             <button key={category} aria-pressed={filter === category} onClick={() => setFilter(category)}>{t(category)}</button>)}</div>
           {visible.length === 0 && <p className="muted">{t('No products found.')}</p>}
-          <div className="grid">{visible.map(productText).map(product => <article className="card" key={product.id}>
-            <ProductImage product={product} category={t(product.category)} /><div className="card-body"><h3 dir="auto">{product.name}</h3>
-              <div className="seller">{t('Sold by')} <bdi>{product.vendorName}</bdi></div><p dir="auto">{product.description}</p>
-              <div className="card-actions"><strong>{money(product.price)}</strong>
-                <button disabled={cart[product.sku] >= 20} onClick={() => { changeQuantity(product.sku, 1); setNotice('Added to cart') }}>{t(cart[product.sku] >= 20 ? 'Limit reached' : 'Add to cart')}</button>
-              </div></div></article>)}</div>
+          <div className="grid">{visible.map(productText).map(product => {
+            const soldOut = product.stockQuantity === 0
+            const atLimit = (cart[product.sku] ?? 0) >= cartLimit(product)
+            const availability = product.stockQuantity == null ? 'Stock not confirmed' : soldOut ? 'Out of stock' : 'In stock'
+            return <article className="card" key={product.id}>
+              <ProductImage product={product} category={t(product.category)} /><div className="card-body"><h3 dir="auto">{product.name}</h3>
+                <div className="seller">{t('Sold by')} <bdi>{product.vendorName}</bdi></div><p dir="auto">{product.description}</p>
+                <span className={soldOut ? 'stock-status stock-unavailable' : 'stock-status'}>{t(availability)}</span>
+                <div className="card-actions"><strong>{money(product.price)}</strong>
+                  <button disabled={atLimit} onClick={() => { changeQuantity(product, 1); setNotice('Added to cart') }}>
+                    {t(atLimit && !soldOut ? 'Limit reached' : 'Add to cart')}
+                  </button>
+                </div></div></article>
+          })}</div>
         </section>
       </>}
       {page === 'cart' && <section className="inner"><a className="back" href="#">{backArrow} {t('Continue shopping')}</a><h1>{t('Your cart')}</h1>

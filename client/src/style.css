@@ -119,6 +119,8 @@
 }
 .pickup-status.is-ready { background: #e1e8d9; color: #284330; }
 .checkout-main { display: grid; gap: 14px; }
+.stock-status { align-self: start; margin-bottom: 8px; color: var(--accent); font-size: .85rem; font-weight: 650; }
+.stock-unavailable { color: #962f27; }
 .checkout-options { display: grid; gap: 12px; }
 .checkout-options h2 { margin: 0; }
 .checkout-google,
