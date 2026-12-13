@@ -43,6 +43,8 @@ Vendors set a stock quantity when publishing a new or duplicated listing. Existi
 
 Cancellation is an operations API. Set `DESKKIT_CANCELLATION_OPERATOR_ID` in local `.env` (or `Orders__CancellationOperatorId` on a hosted app) to the `dbo.AspNetUsers.Id` of the designated DeskKit operator account. With that account signed in through the seller login, use `PUT /api/operations/orders/{id}/cancel`, where `{id}` is the numeric order ID (`42` for `DK-0042`). It returns `204` on success and on retries of the same cancellation. It restores only stock reserved by the order. This endpoint is disabled by default, and there is no customer cancellation button.
 
+Run `DESKKIT_STOCK_TEST_URL=http://localhost:8080 node --test tests/stock.test.mjs` against a disposable instance with a fresh SQL Server database. The test creates a vendor, products, and an order. To include cancellation, provide the signed-in test operator's cookie header through `DESKKIT_STOCK_TEST_OPERATOR_COOKIE`.
+
 ## Demo
 
 1. Open **Sell on DeskKit** and register a new vendor. Use a password with at least eight characters, uppercase, lowercase, a number, and a symbol.
