@@ -1,35 +1,28 @@
-using System.Globalization;
 using System.Net;
 using System.Net.Http.Headers;
-using System.Security.Cryptography;
-using System.Text;
+using System.Text.Json;
 using System.Text.RegularExpressions;
-using Microsoft.AspNetCore.DataProtection;
-using Microsoft.AspNetCore.WebUtilities;
 using Microsoft.EntityFrameworkCore;
 
 internal enum WhatsAppStage
 {
-    ConfirmationPending = 0,
-    ConfirmationClaimed = 1,
-    ReceiptPending = 2,
-    ReceiptClaimed = 3,
     Accepted = 4,
     Failed = 5,
+    // Keep the old Twilio queue states (0–3) separate from new WPPConnect orders.
+    ReceiptPending = 6,
+    ReceiptClaimed = 7,
 }
 
 internal sealed class WhatsAppCheckout(
-    HttpClient http, IConfiguration configuration, IDataProtectionProvider protection, ILogger<WhatsAppCheckout> logger)
+    HttpClient http, IConfiguration configuration, ILogger<WhatsAppCheckout> logger)
 {
-    private const string SandboxSender = "whatsapp:+14155238886";
-    private readonly string accountSid = configuration["Twilio:AccountSid"]?.Trim() ?? "";
-    private readonly string authToken = configuration["Twilio:AuthToken"]?.Trim() ?? "";
-    private readonly Uri? mediaOrigin = ReadMediaOrigin(configuration["Twilio:MediaOrigin"]);
-    private readonly ITimeLimitedDataProtector receiptToken =
-        protection.CreateProtector("DeskKit.WhatsAppReceipt.v1").ToTimeLimitedDataProtector();
+    private const string SessionApi = "http://wppconnect:21465/api/deskkit/";
+    private readonly string sessionToken = configuration["WppConnect:SessionToken"]?.Trim() ?? "";
+    private readonly string testPhone = configuration["WppConnect:TestPhone"]?.Trim() ?? "";
 
-    public bool Enabled => Regex.IsMatch(accountSid, @"\AAC[0-9a-fA-F]{32}\z")
-        && authToken.Length > 0 && mediaOrigin is not null;
+    public bool Enabled => sessionToken.Length > 0 && Regex.IsMatch(testPhone, @"\A\+968[0-9]{8}\z");
+    public string TestPhone => testPhone;
+    public bool Accepts(string phone) => Enabled && phone == testPhone;
 
     public static void MapEndpoints(RouteGroupBuilder api)
     {
@@ -38,92 +31,66 @@ internal sealed class WhatsAppCheckout(
             context.Response.Headers.CacheControl = "no-store";
             return Results.Ok(new { enabled = whatsApp.Enabled });
         });
-        api.MapMethods("/whatsapp/receipts/DeskKit-Receipt-DK-{id:int}.pdf",
-            [HttpMethods.Get, HttpMethods.Head], GetReceipt);
     }
 
-    public async Task<HttpStatusCode?> Send(Order order, bool sendReceipt, CancellationToken cancellationToken)
+    public async Task<bool> IsConnected(CancellationToken cancellationToken)
     {
-        var message = new Dictionary<string, string>
-        {
-            ["From"] = SandboxSender,
-            ["To"] = "whatsapp:" + order.Phone,
-        };
-        var orderNumber = $"DK-{order.Id:D4}";
-        if (sendReceipt)
-        {
-            var id = order.Id.ToString(CultureInfo.InvariantCulture);
-            var token = receiptToken.Protect(id, TimeSpan.FromHours(1));
-            var pdfUrl = new Uri(mediaOrigin!, $"api/whatsapp/receipts/DeskKit-Receipt-{orderNumber}.pdf");
-            message["MediaUrl"] = QueryHelpers.AddQueryString(pdfUrl.AbsoluteUri, "ticket", token);
-        }
-        else
-        {
-            message["Body"] = order.WhatsAppArabic
-                ? $"تم تأكيد طلبك من ديسك كِت رقم {orderNumber}. سنرسل الإيصال بصيغة PDF في رسالة منفصلة."
-                : $"Your DeskKit order #{orderNumber} is confirmed. Your PDF receipt will follow in a separate message.";
-        }
-
-        using var request = new HttpRequestMessage(HttpMethod.Post,
-            $"https://api.twilio.com/2010-04-01/Accounts/{accountSid}/Messages.json")
-        {
-            Content = new FormUrlEncodedContent(message),
-        };
-        var credentials = Convert.ToBase64String(Encoding.UTF8.GetBytes($"{accountSid}:{authToken}"));
-        request.Headers.Authorization = new AuthenticationHeaderValue("Basic", credentials);
-
+        using var request = CreateRequest(HttpMethod.Get, "check-connection-session");
         try
         {
             using var response = await http.SendAsync(request, cancellationToken);
-            if (!response.IsSuccessStatusCode)
-                logger.LogWarning("Twilio rejected the WhatsApp message for order {OrderId}: HTTP {Status}.",
-                    order.Id, (int)response.StatusCode);
-            return response.StatusCode;
+            return response.IsSuccessStatusCode
+                && await response.Content.ReadFromJsonAsync<SessionResult>(cancellationToken) is { Status: true };
         }
-        catch (Exception problem) when (problem is HttpRequestException or IOException
-            || (problem is OperationCanceledException && !cancellationToken.IsCancellationRequested))
-        {
-            logger.LogWarning("Twilio WhatsApp request for order {OrderId} ended with {ErrorType}.",
-                order.Id, problem.GetType().Name);
-            return null;
-        }
-    }
-
-    private static async Task<IResult> GetReceipt(
-        int id, string? ticket, HttpContext context, WhatsAppCheckout whatsApp, StoreDb db,
-        CancellationToken cancellationToken)
-    {
-        context.Response.Headers.CacheControl = "private, no-store";
-        context.Response.Headers["X-Content-Type-Options"] = "nosniff";
-        if (!whatsApp.Enabled || !whatsApp.ValidTicket(id, ticket)) return Results.NotFound();
-
-        var order = await db.Orders.AsNoTracking().Include(row => row.Items)
-            .SingleOrDefaultAsync(row => row.Id == id && row.WhatsAppStage != null
-                && (row.ThawaniReference == null || row.PaidAt != null), cancellationToken);
-        if (order is null) return Results.NotFound();
-        return Results.File(WhatsAppReceipt.Create(order), "application/pdf", $"DeskKit-Receipt-DK-{order.Id:D4}.pdf");
-    }
-
-    private bool ValidTicket(int id, string? ticket)
-    {
-        if (string.IsNullOrWhiteSpace(ticket) || ticket.Length > 512) return false;
-        try
-        {
-            return receiptToken.Unprotect(ticket) == id.ToString(CultureInfo.InvariantCulture);
-        }
-        catch (Exception problem) when (problem is CryptographicException or FormatException)
+        catch (Exception problem) when (IsTransportFailure(problem, cancellationToken))
         {
             return false;
         }
     }
 
-    private static Uri? ReadMediaOrigin(string? value)
+    public async Task<HttpStatusCode?> SendReceipt(Order order, byte[] pdf, CancellationToken cancellationToken)
     {
-        if (!Uri.TryCreate(value?.Trim(), UriKind.Absolute, out var uri) || uri.Scheme != "https"
-            || uri.IsLoopback || uri.UserInfo.Length != 0 || uri.PathAndQuery != "/" || uri.Fragment.Length != 0)
+        var orderNumber = $"DK-{order.Id:D4}";
+        var caption = order.WhatsAppArabic
+            ? $"تم تأكيد طلبك من ديسك كِت رقم {orderNumber}. تجد إيصال الطلب مرفقًا."
+            : $"Your DeskKit order #{orderNumber} is confirmed. Your receipt is attached.";
+
+        using var request = CreateRequest(HttpMethod.Post, "send-file-base64");
+        request.Content = JsonContent.Create(new
+        {
+            phone = order.Phone.TrimStart('+'),
+            filename = $"DeskKit-Receipt-{orderNumber}.pdf",
+            caption,
+            base64 = "data:application/pdf;base64," + Convert.ToBase64String(pdf),
+        });
+
+        try
+        {
+            using var response = await http.SendAsync(request, cancellationToken);
+            if (!response.IsSuccessStatusCode)
+                logger.LogWarning("WPPConnect receipt request for order {OrderId} returned HTTP {Status}.",
+                    order.Id, (int)response.StatusCode);
+            return response.StatusCode;
+        }
+        catch (Exception problem) when (IsTransportFailure(problem, cancellationToken))
+        {
+            logger.LogWarning("WPPConnect receipt request for order {OrderId} ended with {ErrorType}.",
+                order.Id, problem.GetType().Name);
             return null;
-        return uri;
+        }
     }
+
+    private HttpRequestMessage CreateRequest(HttpMethod method, string route) =>
+        new(method, SessionApi + route)
+        {
+            Headers = { Authorization = new AuthenticationHeaderValue("Bearer", sessionToken) },
+        };
+
+    private static bool IsTransportFailure(Exception problem, CancellationToken cancellationToken) =>
+        problem is HttpRequestException or IOException or JsonException
+        || (problem is OperationCanceledException && !cancellationToken.IsCancellationRequested);
+
+    private sealed record SessionResult(bool Status);
 }
 
 internal sealed class WhatsAppNotifications(
@@ -150,29 +117,40 @@ internal sealed class WhatsAppNotifications(
         }
     }
 
-    private static async Task SendNext(StoreDb db, WhatsAppCheckout whatsApp, CancellationToken cancellationToken)
+    private async Task SendNext(StoreDb db, WhatsAppCheckout whatsApp, CancellationToken cancellationToken)
     {
-        var waiting = db.Orders.Where(order => order.CancelledAt == null
+        var waiting = db.Orders.Where(order => order.CancelledAt == null && order.Phone == whatsApp.TestPhone
             && (order.ThawaniReference == null || order.PaidAt != null)
-            && (order.WhatsAppStage == WhatsAppStage.ConfirmationPending || order.WhatsAppStage == WhatsAppStage.ReceiptPending));
-        var order = await waiting.AsNoTracking().OrderBy(row => row.Id).FirstOrDefaultAsync(cancellationToken);
-        if (order is null) return;
+            && order.WhatsAppStage == WhatsAppStage.ReceiptPending);
+        var order = await waiting.AsNoTracking().Include(row => row.Items).OrderBy(row => row.Id)
+            .FirstOrDefaultAsync(cancellationToken);
+        if (order is null || !await whatsApp.IsConnected(cancellationToken)) return;
 
-        var sendReceipt = order.WhatsAppStage == WhatsAppStage.ReceiptPending;
-        var claimed = sendReceipt ? WhatsAppStage.ReceiptClaimed : WhatsAppStage.ConfirmationClaimed;
-        var count = await waiting.Where(row => row.Id == order.Id && row.WhatsAppStage == order.WhatsAppStage)
-            .ExecuteUpdateAsync(setters => setters.SetProperty(row => row.WhatsAppStage, (WhatsAppStage?)claimed), cancellationToken);
+        // Claim before sending so concurrent workers cannot submit the same receipt.
+        var count = await waiting.Where(row => row.Id == order.Id)
+            .ExecuteUpdateAsync(setters => setters.SetProperty(row => row.WhatsAppStage, (WhatsAppStage?)WhatsAppStage.ReceiptClaimed),
+                cancellationToken);
         if (count == 0) return;
 
-        // Reserve the send before calling Twilio. An ambiguous network failure must not duplicate a message.
-        var status = await whatsApp.Send(order, sendReceipt, cancellationToken);
-        var next = status switch
+        var next = WhatsAppStage.Failed;
+        try
         {
-            HttpStatusCode.TooManyRequests => order.WhatsAppStage,
-            HttpStatusCode.Created => sendReceipt ? WhatsAppStage.Accepted : WhatsAppStage.ReceiptPending,
-            _ => WhatsAppStage.Failed,
-        };
-        await db.Orders.Where(row => row.Id == order.Id && row.WhatsAppStage == claimed)
-            .ExecuteUpdateAsync(setters => setters.SetProperty(row => row.WhatsAppStage, next), cancellationToken);
+            var pdf = WhatsAppReceipt.Create(order);
+            var status = await whatsApp.SendReceipt(order, pdf, cancellationToken);
+            next = status switch
+            {
+                HttpStatusCode.TooManyRequests => WhatsAppStage.ReceiptPending,
+                HttpStatusCode.Created => WhatsAppStage.Accepted,
+                _ => WhatsAppStage.Failed,
+            };
+        }
+        catch (Exception problem) when (!cancellationToken.IsCancellationRequested)
+        {
+            logger.LogWarning("DeskKit could not prepare the WhatsApp receipt for order {OrderId} ({ErrorType}).",
+                order.Id, problem.GetType().Name);
+        }
+
+        await db.Orders.Where(row => row.Id == order.Id && row.WhatsAppStage == WhatsAppStage.ReceiptClaimed)
+            .ExecuteUpdateAsync(setters => setters.SetProperty(row => row.WhatsAppStage, (WhatsAppStage?)next), cancellationToken);
     }
 }

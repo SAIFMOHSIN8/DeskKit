@@ -46,6 +46,7 @@ export const arabic = {
   'Items in cart': 'عدد المنتجات',
   Payment: 'الدفع',
   'Send my order confirmation and PDF receipt to this number on WhatsApp (test).': 'أرسل تأكيد طلبي وإيصال PDF إلى هذا الرقم عبر واتساب (تجريبي).',
+  'WhatsApp is available only for the configured test phone. Uncheck the option or use that number.': 'واتساب متاح لرقم الاختبار المحدد فقط. أزل تحديد الخيار أو استخدم ذلك الرقم.',
   'Payment method': 'طريقة الدفع',
   'Pay online (test)': 'الدفع الإلكتروني (تجريبي)',
   'Paid online (test)': 'مدفوع إلكترونيًا (تجريبي)',

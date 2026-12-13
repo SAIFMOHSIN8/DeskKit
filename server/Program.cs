@@ -23,8 +23,7 @@ authentication.AddIdentityCookies();
 builder.Services.AddHttpClient<ThawaniCheckout>(client => client.Timeout = TimeSpan.FromSeconds(8))
     .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });
 builder.Services.AddHostedService<PendingThawaniPayments>();
-builder.Services.AddDataProtection();
-builder.Services.AddHttpClient<WhatsAppCheckout>(client => client.Timeout = TimeSpan.FromSeconds(10))
+builder.Services.AddHttpClient<WhatsAppCheckout>(client => client.Timeout = TimeSpan.FromSeconds(20))
     .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });
 builder.Services.AddHostedService<WhatsAppNotifications>();
 QuestPDF.Settings.License = QuestPDF.Infrastructure.LicenseType.Community;
@@ -104,6 +103,11 @@ api.MapPost("/orders", async (CheckoutInput input, HttpContext context, StoreDb 
         return Bad("Enter exactly 8 digits after +968.");
     }
 
+    if (input.WhatsAppReceipt && whatsApp.Enabled && !whatsApp.Accepts(phone))
+    {
+        return Bad("WhatsApp is available only for the configured test phone. Uncheck the option or use that number.");
+    }
+
     if (name.Length > 100 || address.Length > 400)
     {
         return Bad("The name or delivery address is too long.");
@@ -155,7 +159,7 @@ api.MapPost("/orders", async (CheckoutInput input, HttpContext context, StoreDb 
     var order = new Order
     {
         CustomerName = name, Phone = phone, Address = address, CustomerGoogleId = customer?.Id,
-        WhatsAppStage = input.WhatsAppReceipt && whatsApp.Enabled ? WhatsAppStage.ConfirmationPending : null,
+        WhatsAppStage = input.WhatsAppReceipt && whatsApp.Accepts(phone) ? WhatsAppStage.ReceiptPending : null,
         WhatsAppArabic = input.Language == "ar",
     };
     foreach (var line in input.Items)
