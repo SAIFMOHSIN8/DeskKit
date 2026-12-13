@@ -20,6 +20,7 @@ public sealed class Product
     public decimal Price { get; set; }
     public string ImageUrl { get; set; } = "";
     public bool IsHidden { get; set; }
+    public int? StockQuantity { get; set; }
 }
 
 public sealed class ProductPhoto
@@ -81,6 +82,9 @@ public sealed class StoreDb(DbContextOptions<StoreDb> options) : IdentityDbConte
         IF COL_LENGTH(N'dbo.Products', N'IsHidden') IS NULL
             ALTER TABLE dbo.Products ADD IsHidden bit NOT NULL
                 CONSTRAINT DF_Products_IsHidden DEFAULT (0);
+        IF COL_LENGTH(N'dbo.Products', N'StockQuantity') IS NULL
+            ALTER TABLE dbo.Products ADD StockQuantity int NULL
+                CONSTRAINT CK_Products_StockQuantity CHECK (StockQuantity >= 0);
         IF COL_LENGTH(N'dbo.OrderItems', N'ReadyForPickupAt') IS NULL
             ALTER TABLE dbo.OrderItems ADD ReadyForPickupAt datetimeoffset NULL;
         IF COL_LENGTH(N'dbo.Orders', N'CustomerGoogleId') IS NULL
@@ -94,6 +98,9 @@ public sealed class StoreDb(DbContextOptions<StoreDb> options) : IdentityDbConte
         model.Entity<Vendor>().Property(vendor => vendor.StoreName).HasMaxLength(80);
         model.Entity<Product>().Property(product => product.Price).HasPrecision(12, 3);
         model.Entity<Product>().Property(product => product.Sku).HasMaxLength(40);
+        model.Entity<Product>().ToTable(table => table.HasCheckConstraint(
+            "CK_Products_StockQuantity", "[StockQuantity] >= 0"));
+        model.Entity<Product>().Property(product => product.StockQuantity).IsConcurrencyToken();
         model.Entity<Product>().HasIndex(product => product.Sku).IsUnique();
         model.Entity<ProductPhoto>().Property(photo => photo.ContentType).HasMaxLength(32);
         model.Entity<Order>().Property(order => order.CustomerGoogleId).HasMaxLength(255);
