@@ -40,6 +40,9 @@ public sealed class Order
     public decimal Total { get; set; }
     public DateTimeOffset PlacedAt { get; set; } = DateTimeOffset.UtcNow;
     public DateTimeOffset? CancelledAt { get; set; }
+    public Guid? ThawaniReference { get; set; }
+    public string? ThawaniSessionId { get; set; }
+    public DateTimeOffset? PaidAt { get; set; }
     public List<OrderItem> Items { get; set; } = [];
 }
 
@@ -96,6 +99,13 @@ public sealed class StoreDb(DbContextOptions<StoreDb> options) : IdentityDbConte
             ALTER TABLE dbo.Orders ADD CustomerGoogleId nvarchar(255) NULL;
         IF COL_LENGTH(N'dbo.Orders', N'CancelledAt') IS NULL
             ALTER TABLE dbo.Orders ADD CancelledAt datetimeoffset NULL;
+        IF COL_LENGTH(N'dbo.Orders', N'ThawaniReference') IS NULL
+            ALTER TABLE dbo.Orders ADD ThawaniReference uniqueidentifier NULL,
+                ThawaniSessionId nvarchar(128) NULL, PaidAt datetimeoffset NULL;
+        IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE object_id = OBJECT_ID(N'dbo.Orders')
+                AND name = N'IX_Orders_ThawaniReference')
+            EXEC(N'CREATE UNIQUE INDEX IX_Orders_ThawaniReference ON dbo.Orders (ThawaniReference)
+                WHERE ThawaniReference IS NOT NULL');
         COMMIT TRANSACTION;
         """);
 
@@ -111,6 +121,8 @@ public sealed class StoreDb(DbContextOptions<StoreDb> options) : IdentityDbConte
         model.Entity<Product>().HasIndex(product => product.Sku).IsUnique();
         model.Entity<ProductPhoto>().Property(photo => photo.ContentType).HasMaxLength(32);
         model.Entity<Order>().Property(order => order.CustomerGoogleId).HasMaxLength(255);
+        model.Entity<Order>().Property(order => order.ThawaniSessionId).HasMaxLength(128);
+        model.Entity<Order>().HasIndex(order => order.ThawaniReference).IsUnique();
         model.Entity<Order>().Property(order => order.Total).HasPrecision(15, 3);
         model.Entity<OrderItem>().Property(item => item.UnitPrice).HasPrecision(12, 3);
     }

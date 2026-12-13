@@ -20,6 +20,9 @@ builder.Services.AddIdentityCore<Vendor>(options =>
 
 var authentication = builder.Services.AddAuthentication(IdentityConstants.ApplicationScheme);
 authentication.AddIdentityCookies();
+builder.Services.AddHttpClient<ThawaniCheckout>(client => client.Timeout = TimeSpan.FromSeconds(8))
+    .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });
+builder.Services.AddHostedService<PendingThawaniPayments>();
 var googleConfigured = CheckoutAccounts.AddCustomerSignIn(authentication, builder.Configuration);
 builder.Services.AddAuthorization();
 builder.Services.AddRateLimiter(options =>
@@ -58,6 +61,7 @@ app.UseAuthorization();
 
 var api = app.MapGroup("/api");
 CheckoutAccounts.MapCheckoutAccounts(api, googleConfigured);
+ThawaniCheckout.MapEndpoints(api);
 api.MapGet("/product-photos/{id:guid}", async (Guid id, HttpContext context, StoreDb db) =>
 {
     var photo = await db.ProductPhotos.AsNoTracking().SingleOrDefaultAsync(item => item.Id == id);
@@ -75,8 +79,10 @@ api.MapGet("/products", async (StoreDb db) =>
             product.Category, product.Name, product.Description, product.Price, product.ImageUrl, product.StockQuantity))
         .ToListAsync());
 
-api.MapPost("/orders", async (CheckoutInput input, HttpContext context, StoreDb db, CancellationToken cancellationToken) =>
+api.MapPost("/orders", async (CheckoutInput input, HttpContext context, StoreDb db, ThawaniCheckout thawani,
+    CancellationToken cancellationToken) =>
 {
+    if (input.PayOnline && !thawani.Enabled) return Bad("Online test payments are unavailable.");
     var name = input.Name?.Trim() ?? string.Empty;
     var phone = input.Phone?.Trim();
     var address = input.Address?.Trim() ?? string.Empty;
@@ -154,17 +160,25 @@ api.MapPost("/orders", async (CheckoutInput input, HttpContext context, StoreDb 
     }
 
     order.Total = order.Items.Sum(item => item.UnitPrice * item.Quantity);
+    if (input.PayOnline)
+    {
+        if (order.Total <= 0 || order.Total * 1000 > int.MaxValue)
+            return Bad("This order total is outside the online payment range.");
+
+        // Do not publish the payment link before its order and stock reservation are saved.
+        order.ThawaniReference = Guid.NewGuid();
+        order.ThawaniSessionId = await thawani.CreateSession(order, cancellationToken);
+        if (order.ThawaniSessionId is null) return ThawaniCheckout.Unavailable();
+    }
+
     db.Orders.Add(order);
     await db.SaveChangesAsync(cancellationToken);
     await transaction.CommitAsync(cancellationToken);
-    return Results.Ok(new
+    if (order.ThawaniReference is Guid reference)
     {
-        orderId = $"DK-{order.Id:D4}",
-        name = order.CustomerName,
-        order.Phone,
-        order.Total,
-        items = order.Items.Select(item => new { item.ProductName, item.VendorName, item.Quantity, item.UnitPrice })
-    });
+        return Results.Ok(new { reference = reference.ToString("N"), checkoutUrl = thawani.PaymentUrl(order.ThawaniSessionId!) });
+    }
+    return Results.Ok(OrderReceipt.From(order));
 }).RequireRateLimiting("guest-checkout");
 
 api.MapPut("/operations/orders/{id:int}/cancel", OrderCancellation.Cancel).RequireAuthorization();
@@ -253,7 +267,21 @@ static void LimitRequests(RateLimiterOptions options, string name, int limit, Ti
 static IResult Bad(string message) => Results.BadRequest(new { message });
 
 record CheckoutInput(
-    string? Phone, List<CartLine>? Items, string? Name = null, string? Address = null, bool UseGoogleAccount = false);
+    string? Phone, List<CartLine>? Items, string? Name = null, string? Address = null, bool UseGoogleAccount = false,
+    bool PayOnline = false);
 record CartLine(int ProductId, int Quantity);
 record RegisterInput(string? StoreName, string? Email, string? Password);
 record LoginInput(string? Email, string? Password);
+
+internal static class OrderReceipt
+{
+    public static object From(Order order) => new
+    {
+        orderId = $"DK-{order.Id:D4}",
+        name = order.CustomerName,
+        order.Phone,
+        order.Total,
+        paidOnline = order.PaidAt.HasValue,
+        items = order.Items.Select(item => new { item.ProductName, item.VendorName, item.Quantity, item.UnitPrice }),
+    };
+}

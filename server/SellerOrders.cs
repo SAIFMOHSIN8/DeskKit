@@ -22,7 +22,8 @@ internal static class SellerOrders
         var sellerItems = db.OrderItems.AsNoTracking().Where(item => item.VendorId == seller.Id);
         var orderIds = sellerItems.Select(item => item.OrderId);
         var orders = await db.Orders.AsNoTracking()
-            .Where(order => orderIds.Contains(order.Id))
+            .Where(order => orderIds.Contains(order.Id)
+                && (order.ThawaniReference == null || order.PaidAt != null))
             .OrderByDescending(order => order.PlacedAt).ThenByDescending(order => order.Id)
             .Skip((currentPage - 1) * PageSize).Take(PageSize + 1)
             .Select(order => new { order.Id, order.PlacedAt, Cancelled = order.CancelledAt != null })
@@ -67,7 +68,8 @@ internal static class SellerOrders
 
         // Hold the order's read lock through the vendor update so it cannot race cancellation.
         await using var transaction = await db.Database.BeginTransactionAsync(IsolationLevel.RepeatableRead, cancellationToken);
-        var cancelled = await db.Orders.Where(order => order.Id == id)
+        var cancelled = await db.Orders.Where(order => order.Id == id
+            && (order.ThawaniReference == null || order.PaidAt != null))
             .Select(order => (bool?)(order.CancelledAt != null)).SingleOrDefaultAsync(cancellationToken);
         if (cancelled is null) return Results.NotFound(new { message = "Order not found." });
         if (cancelled.Value) return Results.Conflict(new { message = "This order was cancelled." });
