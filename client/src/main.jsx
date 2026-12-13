@@ -5,6 +5,7 @@ import { arabic, localizeProduct } from './arabic.js'
 import CheckoutAccess from './CheckoutAccess.jsx'
 import SellerSales from './SellerSales.jsx'
 import SellerOrders from './SellerOrders.jsx'
+import { downloadReceipt } from './receiptPdf.js'
 import './style.css'
 
 const categories = ['Monitors', 'Keyboards', 'Mice', 'Desk Accessories', 'Connectivity']
@@ -15,11 +16,13 @@ const sorted = products => [...products].sort((a, b) => {
   return (left < 0 ? -1 : left) - (right < 0 ? -1 : right) || b.id - a.id
 })
 const go = page => { location.hash = page === 'shop' ? '' : page }
+const phonePrefix = '+968'
+const phoneWarning = 'Enter exactly 8 digits after +968.'
 const arabicDigits = '٠١٢٣٤٥٦٧٨٩۰۱۲۳۴۵۶۷۸۹'
 const normalizePhone = value => {
   const phone = value.replace(/[٠-٩۰-۹]/g, digit => String(arabicDigits.indexOf(digit) % 10))
     .replace(/[\s()-]/g, '')
-  return /^[0-9]{8}$/.test(phone) ? '+968' + phone : phone
+  return phone.startsWith(phonePrefix) ? phone.slice(phonePrefix.length) : phone
 }
 
 async function api(path, payload, method = 'POST') {
@@ -133,7 +136,14 @@ function App() {
   const [notice, setNotice] = useState('')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
-  const [phone, setPhone] = useState('+968')
+  const [name, setName] = useState('')
+  const [nameChecked, setNameChecked] = useState(false)
+  const [phone, setPhone] = useState('')
+  const [phoneChecked, setPhoneChecked] = useState(false)
+  const nameValid = name.trim().length > 0
+  const showNameWarning = nameChecked && !nameValid
+  const phoneValid = /^[0-9]{8}$/.test(phone)
+  const showPhoneWarning = !phoneValid && (phoneChecked || phone.length > 8 || /[^0-9]/.test(phone))
 
   const loadCatalog = () => api('products').then(rows => {
     setProducts(sorted(rows)); setPreview(false)
@@ -195,6 +205,38 @@ function App() {
     try { await onSuccess(await api(action, await transform(formData), method)) }
     catch (problem) { setError(problem.message) }
     finally { setBusy(false) }
+  }
+
+  function submitOrder(event, useGoogleAccount) {
+    if (!nameValid || !phoneValid) {
+      event.preventDefault()
+      setNameChecked(true)
+      setPhoneChecked(true)
+      event.currentTarget.elements.namedItem(nameValid ? 'phone' : 'name').focus()
+      return
+    }
+
+    return submit(event, 'orders', result => {
+      setReceipt(result)
+      setCart({})
+      setName('')
+      setNameChecked(false)
+      setPhone('')
+      setPhoneChecked(false)
+      go('confirmation')
+    }, () => ({
+      name: name.trim(), phone: phonePrefix + phone, useGoogleAccount,
+      items: items.map(item => ({ productId: item.id, quantity: item.quantity })),
+    }))
+  }
+
+  function exportReceipt() {
+    setError('')
+    try {
+      downloadReceipt(receipt, { t, money, rtl, productName: receiptProductName })
+    } catch {
+      setError('Could not download the receipt. Try again.')
+    }
   }
 
   async function changeVisibility(product) {
@@ -264,13 +306,23 @@ function App() {
       {page === 'checkout' && <section className="inner"><a className="back" href="#cart">{backArrow} {t('Back to cart')}</a><h1>{t('Confirm your order')}</h1>
         {items.length ? <div className="columns">
           <CheckoutAccess api={api} t={t} onModeChange={() => setError('')}>
-            {(useGoogleAccount, switching) => <form className="panel form" onSubmit={event => submit(event, 'orders', result => {
-              setReceipt(result); setCart({}); go('confirmation')
-            }, data => ({
-              phone: normalizePhone(data.phone), useGoogleAccount,
-              items: items.map(item => ({ productId: item.id, quantity: item.quantity })),
-            }))}>
-              <label>{t('Phone number')}<input type="tel" name="phone" dir="ltr" required maxLength="32" autoComplete="tel" aria-describedby="phone-help" value={phone} onChange={e => setPhone(e.target.value)} /></label>
+            {(useGoogleAccount, switching) => <form className="panel form" noValidate onSubmit={event => submitOrder(event, useGoogleAccount)}>
+              <label>{t('Full name')}
+                <input name="name" autoComplete="name" dir="auto" required maxLength={100}
+                  aria-invalid={showNameWarning} aria-describedby={showNameWarning ? 'name-warning' : undefined}
+                  value={name} onChange={event => setName(event.target.value)} onBlur={() => setNameChecked(true)} />
+              </label>
+              {showNameWarning && <p id="name-warning" className="error" role="alert">{t('Enter your full name.')}</p>}
+              <label>{t('Phone number')}
+                <span className="checkout-phone" dir="ltr">
+                  <span className="checkout-phone-prefix">{phonePrefix}</span>
+                  <input type="tel" name="phone" inputMode="numeric" autoComplete="tel-national" required
+                    aria-invalid={showPhoneWarning} aria-describedby={showPhoneWarning ? 'phone-warning phone-help' : 'phone-help'}
+                    value={phone} onChange={event => setPhone(normalizePhone(event.target.value))}
+                    onBlur={() => setPhoneChecked(true)} />
+                </span>
+              </label>
+              {showPhoneWarning && <p id="phone-warning" className="error" role="alert">{t(phoneWarning)}</p>}
               <p id="phone-help" className="muted">{t('We’ll use this number to contact you about your order and delivery.')}</p>
               {errorMessage}<button className="primary wide" disabled={busy || switching || preview}>{t(busy ? 'Confirming order…' : 'Confirm order')}</button>
               {preview && <p className="muted">{t('Connect the DeskKit server to place an order.')}</p>}
@@ -281,10 +333,18 @@ function App() {
       {page === 'confirmation' && <section className="inner narrow"><div className="panel receipt">
         <h1>{t(receipt ? 'Order confirmed' : 'Order confirmation')}</h1>
         {receipt ? <><p>{t('Order')} <strong><bdi>#{receipt.orderId}</bdi></strong></p><p>{t('A DeskKit representative will contact you shortly to review your order, share your receipt, and arrange delivery.')}</p>
+          <dl className="receipt-contact">
+            <div><dt>{t('Full name')}</dt><dd><bdi>{receipt.name}</bdi></dd></div>
+            <div><dt>{t('Phone number')}</dt><dd><bdi dir="ltr">{receipt.phone}</bdi></dd></div>
+          </dl>
           {Object.entries(group(receipt.items, item => item.vendorName)).map(([name, rows]) => <div className="receipt-group" key={name}><strong><bdi>{name}</bdi></strong>
             {rows.map(item => <p key={item.productName}><span>{item.quantity} × <bdi>{receiptProductName(item)}</bdi></span> <strong>{money(item.quantity * item.unitPrice)}</strong></p>)}</div>)}
           <p className="due">{t('Total due on delivery')} <strong>{money(receipt.total)}</strong></p></> : <p>{t('Place an order to view your receipt.')}</p>}
-        <a className="primary" href="#">{t('Continue shopping')}</a>
+        {errorMessage}
+        <div className="receipt-actions">
+          {receipt && <button type="button" className="primary" onClick={exportReceipt}>{t('Download receipt (PDF)')}</button>}
+          <a className={receipt ? 'back' : 'primary'} href="#">{t('Continue shopping')}</a>
+        </div>
       </div></section>}
       {(page === 'register' || page === 'login') && <section className="inner narrow">
         <h1>{t(page === 'register' ? 'Sell on DeskKit' : 'Vendor sign in')}</h1>

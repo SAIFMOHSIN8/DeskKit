@@ -80,9 +80,14 @@ api.MapPost("/orders", async (CheckoutInput input, HttpContext context, StoreDb 
     var name = input.Name?.Trim() ?? string.Empty;
     var phone = input.Phone?.Trim();
     var address = input.Address?.Trim() ?? string.Empty;
-    if (string.IsNullOrWhiteSpace(phone) || !Regex.IsMatch(phone, @"^\+[1-9][0-9]{7,14}$"))
+    if (name.Length == 0)
     {
-        return Bad("Enter a valid phone number with its country code.");
+        return Bad("Enter your full name.");
+    }
+
+    if (string.IsNullOrEmpty(phone) || !Regex.IsMatch(phone, @"\A\+968[0-9]{8}\z"))
+    {
+        return Bad("Enter exactly 8 digits after +968.");
     }
 
     if (name.Length > 100 || address.Length > 400)
@@ -128,6 +133,8 @@ api.MapPost("/orders", async (CheckoutInput input, HttpContext context, StoreDb 
     return Results.Ok(new
     {
         orderId = $"DK-{order.Id:D4}",
+        name = order.CustomerName,
+        order.Phone,
         order.Total,
         items = order.Items.Select(item => new { item.ProductName, item.VendorName, item.Quantity, item.UnitPrice })
     });
