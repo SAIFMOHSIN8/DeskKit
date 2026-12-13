@@ -13,6 +13,7 @@ services:
       Thawani__ReturnOrigin: "${DESKKIT_THAWANI_RETURN_ORIGIN:-http://localhost:8080}"
       WppConnect__Session: "${DESKKIT_WPP_SESSION:-deskkit}"
       WppConnect__SessionToken: "${DESKKIT_WPP_SESSION_TOKEN:-}"
+      WppConnect__RecipientMode: "${DESKKIT_WPP_RECIPIENT_MODE:-test}"
       WppConnect__TestPhone: "${DESKKIT_WPP_TEST_PHONE:-}"
       Orders__CancellationOperatorId: "${DESKKIT_CANCELLATION_OPERATOR_ID:-}"
     networks:

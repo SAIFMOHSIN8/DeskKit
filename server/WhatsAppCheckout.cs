@@ -20,17 +20,29 @@ internal sealed class WhatsAppCheckout(
     private readonly string sessionToken = configuration["WppConnect:SessionToken"]?.Trim() ?? "";
     private readonly string testPhone = configuration["WppConnect:TestPhone"]?.Trim() ?? "";
 
-    public bool Enabled => sessionToken.Length > 0 && Regex.IsMatch(testPhone, @"\A\+968[0-9]{8}\z")
-        && Regex.IsMatch(sessionName, @"\A[a-zA-Z0-9][a-zA-Z0-9_-]{0,99}\z");
+    private readonly string recipientMode = configuration["WppConnect:RecipientMode"]?.Trim() ?? "test";
+
+    public bool AllowsOmanRecipients => recipientMode == "oman";
     public string TestPhone => testPhone;
-    public bool Accepts(string phone) => Enabled && phone == testPhone;
+    public bool Enabled => sessionToken.Length > 0
+        && Regex.IsMatch(sessionName, @"\A[a-zA-Z0-9][a-zA-Z0-9_-]{0,99}\z")
+        && (AllowsOmanRecipients || (recipientMode == "test" && IsOmanPhone(testPhone)));
+
+    public static bool IsOmanPhone(string phone) => Regex.IsMatch(phone, @"\A\+968[0-9]{8}\z");
+
+    public bool Accepts(string phone) => Enabled && IsOmanPhone(phone)
+        && (AllowsOmanRecipients || phone == testPhone);
 
     public static void MapEndpoints(RouteGroupBuilder api)
     {
         api.MapGet("/whatsapp/options", (HttpContext context, WhatsAppCheckout whatsApp) =>
         {
             context.Response.Headers.CacheControl = "no-store";
-            return Results.Ok(new { enabled = whatsApp.Enabled });
+            return Results.Ok(new
+            {
+                enabled = whatsApp.Enabled,
+                omanRecipients = whatsApp.AllowsOmanRecipients,
+            });
         });
     }
 
@@ -120,9 +132,14 @@ internal sealed class WhatsAppNotifications(
 
     private async Task SendNext(StoreDb db, WhatsAppCheckout whatsApp, CancellationToken cancellationToken)
     {
-        var waiting = db.Orders.Where(order => order.CancelledAt == null && order.Phone == whatsApp.TestPhone
+        var waiting = db.Orders.Where(order => order.CancelledAt == null
             && (order.ThawaniReference == null || order.PaidAt != null)
             && order.WhatsAppStage == WhatsAppStage.ReceiptPending);
+        if (!whatsApp.AllowsOmanRecipients)
+        {
+            var testPhone = whatsApp.TestPhone;
+            waiting = waiting.Where(order => order.Phone == testPhone);
+        }
         var order = await waiting.AsNoTracking().Include(row => row.Items).OrderBy(row => row.Id)
             .FirstOrDefaultAsync(cancellationToken);
         if (order is null || !await whatsApp.IsConnected(cancellationToken)) return;

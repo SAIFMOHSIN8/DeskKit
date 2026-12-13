@@ -1,6 +1,5 @@
 using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.RateLimiting;
-using System.Text.RegularExpressions;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 
@@ -98,7 +97,7 @@ api.MapPost("/orders", async (CheckoutInput input, HttpContext context, StoreDb 
         return Bad("Enter your full name.");
     }
 
-    if (string.IsNullOrEmpty(phone) || !Regex.IsMatch(phone, @"\A\+968[0-9]{8}\z"))
+    if (string.IsNullOrEmpty(phone) || !WhatsAppCheckout.IsOmanPhone(phone))
     {
         return Bad("Enter exactly 8 digits after +968.");
     }

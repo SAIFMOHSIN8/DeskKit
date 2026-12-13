@@ -49,12 +49,14 @@ The online option appears only when both test keys and a valid return origin are
 
 ## Optional WhatsApp confirmations and PDF receipts
 
-DeskKit can send a test receipt through [WPPConnect Server](https://github.com/wppconnect-team/wppconnect-server). WPPConnect is an unofficial WhatsApp Web integration. Use a dedicated test account. Its Manager is bound to localhost, and DeskKit can send only to one configured Oman phone number.
+DeskKit can send a test receipt through [WPPConnect Server](https://github.com/wppconnect-team/wppconnect-server). WPPConnect is an unofficial WhatsApp Web integration. Use a dedicated test account. Its Manager is bound to localhost. By default, DeskKit sends only to one configured Oman test recipient.
 
 1. From the project directory, run `python3 setup-wppconnect.py +968XXXXXXXX` using the test recipient's WhatsApp number. The script starts the optional WPPConnect service in the same Compose project and saves its admin key and per-session token to the local `.env`.
 2. Open `http://localhost:21465/manager/`. Sign in with the `DESKKIT_WPP_SECRET_KEY` from `.env`. Create or start the session named **deskkit** and scan its QR code from **WhatsApp → Linked devices → Link a device** on the sending phone. Wait for the session to show connected. If you already paired a differently named session, rerun setup with `--session` and the exact name shown in Manager, including capitalization.
 3. Run `docker compose up --build -d --wait web`. Use the configured test recipient at checkout and select the WhatsApp checkbox. Expect one WhatsApp message with the order number in the caption and the PDF attached.
 4. Verify a cash-on-delivery order and a paid Thawani test order. Leaving the box unchecked or leaving a Thawani payment pending should produce no message.
+
+Set `DESKKIT_WPP_RECIPIENT_MODE=oman` in your local `.env` to send to any opted-in `+968` checkout number registered on WhatsApp. DeskKit sends the same confirmation caption and PDF, and the WPPConnect sender stays the same. Set the mode back to `test` to restrict delivery to `DESKKIT_WPP_TEST_PHONE` again.
 
 The PDF is sent directly inside the Compose network. A disconnected session leaves the receipt queued until it reconnects. DeskKit retries rate-limited requests and avoids resending after an ambiguous response. Messaging errors do not change the order. Keep the server key and session token out of Git and preserve the WPPConnect volumes if you want the phone to stay linked between runs.
 
