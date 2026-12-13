@@ -167,6 +167,8 @@ api.MapPost("/orders", async (CheckoutInput input, HttpContext context, StoreDb 
     });
 }).RequireRateLimiting("guest-checkout");
 
+api.MapPut("/operations/orders/{id:int}/cancel", OrderCancellation.Cancel).RequireAuthorization();
+
 var vendors = api.MapGroup("/vendors");
 vendors.MapPost("/register", async (RegisterInput input, UserManager<Vendor> users, SignInManager<Vendor> signIn) =>
 {

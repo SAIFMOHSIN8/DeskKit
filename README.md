@@ -37,6 +37,12 @@ For a hosted deployment, build the Dockerfile, expose port 8080 and provide `Con
 
 Guest checkout works with these credentials left blank. Google signs customers into checkout using a separate browser session from seller sign-in. Only the Google account identifier is linked to a signed-in order. The database adds that optional field automatically when the app first starts.
 
+## Stock and order cancellation
+
+Vendors set a stock quantity when publishing a new or duplicated listing. Existing listings keep selling with an unconfirmed count until their vendor sets one. Confirming an order reserves stock for the listings that have a count.
+
+Cancellation is an operations API. Set `DESKKIT_CANCELLATION_OPERATOR_ID` in local `.env` (or `Orders__CancellationOperatorId` on a hosted app) to the `dbo.AspNetUsers.Id` of the designated DeskKit operator account. With that account signed in through the seller login, use `PUT /api/operations/orders/{id}/cancel`, where `{id}` is the numeric order ID (`42` for `DK-0042`). It returns `204` on success and on retries of the same cancellation. It restores only stock reserved by the order. This endpoint is disabled by default, and there is no customer cancellation button.
+
 ## Demo
 
 1. Open **Sell on DeskKit** and register a new vendor. Use a password with at least eight characters, uppercase, lowercase, a number, and a symbol.
