@@ -55,10 +55,10 @@ def wait_for_server():
     raise SystemExit("WPPConnect did not start. Check: docker compose logs wppconnect")
 
 
-def session_token():
+def session_token(session):
     key = get_value(read_settings(), "DESKKIT_WPP_SECRET_KEY")
     request = Request(
-        f"{BASE_URL}/api/manager/sessions/deskkit/token",
+        f"{BASE_URL}/api/manager/sessions/{session}/token",
         method="POST",
         headers={"Authorization": f"Bearer {key}"},
     )
@@ -75,7 +75,11 @@ def session_token():
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("phone", help="WhatsApp test recipient in +968XXXXXXXX format")
+    parser.add_argument("--session", help="Exact WPPConnect session name, including capitalization")
     args = parser.parse_args()
+    session = args.session or get_value(read_settings(), "DESKKIT_WPP_SESSION") or "deskkit"
+    if not re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9_-]{0,99}", session):
+        parser.error("Enter a valid WPPConnect session name.")
     if not re.fullmatch(r"\+968[0-9]{8}", args.phone):
         parser.error("Enter +968 followed by exactly eight digits.")
     if not get_value(read_settings(), "MSSQL_SA_PASSWORD"):
@@ -91,8 +95,8 @@ def main():
     except (FileNotFoundError, subprocess.CalledProcessError):
         raise SystemExit("Could not start WPPConnect. Check Docker Desktop and rerun setup.") from None
     wait_for_server()
-    save_values({"DESKKIT_WPP_SESSION_TOKEN": session_token()})
-    print(f"Open {BASE_URL}/manager/ and pair the deskkit session using Linked devices.")
+    save_values({"DESKKIT_WPP_SESSION": session, "DESKKIT_WPP_SESSION_TOKEN": session_token(session)})
+    print(f"Open {BASE_URL}/manager/ and pair the {session} session using Linked devices.")
 
 
 if __name__ == "__main__":

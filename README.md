@@ -52,7 +52,7 @@ The online option appears only when both test keys and a valid return origin are
 DeskKit can send a test receipt through [WPPConnect Server](https://github.com/wppconnect-team/wppconnect-server). WPPConnect is an unofficial WhatsApp Web integration. Use a dedicated test account. Its Manager is bound to localhost, and DeskKit can send only to one configured Oman phone number.
 
 1. From the project directory, run `python3 setup-wppconnect.py +968XXXXXXXX` using the test recipient's WhatsApp number. The script starts the optional WPPConnect service in the same Compose project and saves its admin key and per-session token to the local `.env`.
-2. Open `http://localhost:21465/manager/`. Sign in with the `DESKKIT_WPP_SECRET_KEY` from `.env`. Create or start the session named **deskkit** and scan its QR code from **WhatsApp → Linked devices → Link a device** on the sending phone. Wait for the session to show connected.
+2. Open `http://localhost:21465/manager/`. Sign in with the `DESKKIT_WPP_SECRET_KEY` from `.env`. Create or start the session named **deskkit** and scan its QR code from **WhatsApp → Linked devices → Link a device** on the sending phone. Wait for the session to show connected. If you already paired a differently named session, rerun setup with `--session` and the exact name shown in Manager, including capitalization.
 3. Run `docker compose up --build -d --wait web`. Use the configured test recipient at checkout and select the WhatsApp checkbox. Expect one WhatsApp message with the order number in the caption and the PDF attached.
 4. Verify a cash-on-delivery order and a paid Thawani test order. Leaving the box unchecked or leaving a Thawani payment pending should produce no message.
 

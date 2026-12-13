@@ -16,11 +16,12 @@ internal enum WhatsAppStage
 internal sealed class WhatsAppCheckout(
     HttpClient http, IConfiguration configuration, ILogger<WhatsAppCheckout> logger)
 {
-    private const string SessionApi = "http://wppconnect:21465/api/deskkit/";
+    private readonly string sessionName = configuration["WppConnect:Session"]?.Trim() ?? "deskkit";
     private readonly string sessionToken = configuration["WppConnect:SessionToken"]?.Trim() ?? "";
     private readonly string testPhone = configuration["WppConnect:TestPhone"]?.Trim() ?? "";
 
-    public bool Enabled => sessionToken.Length > 0 && Regex.IsMatch(testPhone, @"\A\+968[0-9]{8}\z");
+    public bool Enabled => sessionToken.Length > 0 && Regex.IsMatch(testPhone, @"\A\+968[0-9]{8}\z")
+        && Regex.IsMatch(sessionName, @"\A[a-zA-Z0-9][a-zA-Z0-9_-]{0,99}\z");
     public string TestPhone => testPhone;
     public bool Accepts(string phone) => Enabled && phone == testPhone;
 
@@ -81,7 +82,7 @@ internal sealed class WhatsAppCheckout(
     }
 
     private HttpRequestMessage CreateRequest(HttpMethod method, string route) =>
-        new(method, SessionApi + route)
+        new(method, $"http://wppconnect:21465/api/{sessionName}/{route}")
         {
             Headers = { Authorization = new AuthenticationHeaderValue("Bearer", sessionToken) },
         };
