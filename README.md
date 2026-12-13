@@ -28,6 +28,8 @@ docker compose up --build --no-deps -d web
 
 For a hosted deployment, build the Dockerfile, expose port 8080 and provide `ConnectionStrings__DeskKit` as a hosting secret. The app creates its tables on a new database and adds the photo table, listing visibility, and pickup status to an existing DeskKit database. The database account needs permission to make those schema changes on the first run. Orders, products, and uploaded photos persist in the same database.
 
+Checkout requires a governorate and wilayat for delivery. The bilingual location list comes from the [NCSI Statistical Year Book 2026, pages 13–14](https://api.ncsi.gov.om/uploads/pdfs/statistical_year_book_2026___issue_54_1778134524.pdf#page=13).
+
 ## Optional Google sign-in at checkout
 
 1. In Google Cloud, configure the OAuth consent screen and create a **Web application** OAuth client. If your consent screen is in testing mode, add the Google account you will use as a test user.

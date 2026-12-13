@@ -7,6 +7,12 @@ const muted = '#626459'
 const accent = '#244c34'
 const bottom = height - 72
 
+export function deliveryLocationText(location, rtl) {
+  return rtl
+    ? `${location.wilayatArabic} · ${location.governorateArabic}`
+    : `${location.wilayat} · ${location.governorate}`
+}
+
 function receiptPages(receipt, { t, money, rtl, productName }) {
   const pages = []
   let context
@@ -72,6 +78,7 @@ function receiptPages(receipt, { t, money, rtl, productName }) {
     if (pages.length === 1) {
       detail('Full name', receipt.name)
       detail('Phone number', receipt.phone, 'ltr')
+      if (receipt.location) detail('Delivery location', deliveryLocationText(receipt.location, rtl))
       detail('Payment', t(receipt.paidOnline ? 'Paid online (test)' : 'Cash on delivery'))
     }
     y += 13

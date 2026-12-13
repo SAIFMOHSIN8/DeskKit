@@ -1,11 +1,12 @@
 import React, { useEffect, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import seed from '../../shared/catalog.json'
+import governorates from '../../shared/oman-locations.json'
 import { arabic, localizeProduct } from './arabic.js'
 import CheckoutAccess from './CheckoutAccess.jsx'
 import SellerSales from './SellerSales.jsx'
 import SellerOrders from './SellerOrders.jsx'
-import { downloadReceipt } from './receiptPdf.js'
+import { deliveryLocationText, downloadReceipt } from './receiptPdf.js'
 import './style.css'
 
 const categories = ['Monitors', 'Keyboards', 'Mice', 'Desk Accessories', 'Connectivity']
@@ -166,6 +167,9 @@ function App() {
   const [nameChecked, setNameChecked] = useState(false)
   const [phone, setPhone] = useState('')
   const [phoneChecked, setPhoneChecked] = useState(false)
+  const [governorateId, setGovernorateId] = useState('')
+  const [wilayatId, setWilayatId] = useState('')
+  const selectedGovernorate = governorates.find(governorate => governorate.id === governorateId)
   const nameValid = name.trim().length > 0
   const showNameWarning = nameChecked && !nameValid
   const phoneValid = /^[0-9]{8}$/.test(phone)
@@ -307,6 +311,13 @@ function App() {
       return
     }
 
+    if (!governorateId || !wilayatId) {
+      event.preventDefault()
+      setError('Select an Oman governorate and a wilayat within it.')
+      event.currentTarget.elements.namedItem(governorateId ? 'wilayatId' : 'governorateId').focus()
+      return
+    }
+
     return submit(event, 'orders', result => {
       if (result.checkoutUrl) {
         const pending = { reference: result.reference, items: Object.fromEntries(items.map(item => [item.sku, item.quantity])) }
@@ -321,10 +332,12 @@ function App() {
       setNameChecked(false)
       setPhone('')
       setPhoneChecked(false)
+      setGovernorateId('')
+      setWilayatId('')
       go('confirmation')
     }, formData => ({
       name: name.trim(), phone: phonePrefix + phone, useGoogleAccount, payOnline: paymentMethod === 'online',
-      whatsAppReceipt: formData.whatsappReceipt === 'on', language,
+      whatsAppReceipt: formData.whatsappReceipt === 'on', language, governorateId, wilayatId,
       items: items.map(item => ({ productId: item.id, quantity: item.quantity })),
     }))
   }
@@ -438,6 +451,31 @@ function App() {
               </label>
               {showPhoneWarning && <p id="phone-warning" className="error" role="alert">{t(phoneWarning)}</p>}
               <p id="phone-help" className="muted">{t('We’ll use this number to contact you about your order and delivery.')}</p>
+              <div className="checkout-location">
+                <label>{t('Governorate')}
+                  <select name="governorateId" required value={governorateId} onChange={event => {
+                    setGovernorateId(event.target.value)
+                    setWilayatId('')
+                    setError('')
+                  }}>
+                    <option value="">{t('Select governorate')}</option>
+                    {governorates.map(governorate => <option key={governorate.id} value={governorate.id}>
+                      {rtl ? governorate.arabic : governorate.name}
+                    </option>)}
+                  </select>
+                </label>
+                <label>{t('Wilayat')}
+                  <select name="wilayatId" required disabled={!selectedGovernorate} value={wilayatId} onChange={event => {
+                    setWilayatId(event.target.value)
+                    setError('')
+                  }}>
+                    <option value="">{t('Select wilayat')}</option>
+                    {selectedGovernorate?.wilayats.map(wilayat => <option key={wilayat.id} value={wilayat.id}>
+                      {rtl ? wilayat.arabic : wilayat.name}
+                    </option>)}
+                  </select>
+                </label>
+              </div>
               {whatsAppOptions?.enabled && <label className="whatsapp-opt-in">
                 <input name="whatsappReceipt" type="checkbox" />
                 <span>{t(whatsAppOptions.omanRecipients
@@ -466,6 +504,9 @@ function App() {
           <dl className="receipt-contact">
             <div><dt>{t('Full name')}</dt><dd><bdi>{currentReceipt.name}</bdi></dd></div>
             <div><dt>{t('Phone number')}</dt><dd><bdi dir="ltr">{currentReceipt.phone}</bdi></dd></div>
+            {currentReceipt.location && <div><dt>{t('Delivery location')}</dt>
+              <dd><bdi>{deliveryLocationText(currentReceipt.location, rtl)}</bdi></dd>
+            </div>}
           </dl>
           {Object.entries(group(currentReceipt.items, item => item.vendorName)).map(([name, rows]) => <div className="receipt-group" key={name}><strong><bdi>{name}</bdi></strong>
             {rows.map(item => <p key={item.productName}><span>{item.quantity} × <bdi>{receiptProductName(item)}</bdi></span> <strong>{money(item.quantity * item.unitPrice)}</strong></p>)}</div>)}
