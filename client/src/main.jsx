@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react'
+import React, { useEffect, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import seed from '../../shared/catalog.json'
 import { arabic, localizeProduct } from './arabic.js'
@@ -131,6 +131,7 @@ function App() {
   const [page, setPage] = useState(location.hash.slice(1) || 'shop')
   const [products, setProducts] = useState([])
   const [preview, setPreview] = useState(false)
+  const catalogRequest = useRef(0)
   const [cart, setCart] = useState(() => {
     try { return JSON.parse(localStorage.getItem('deskkit-cart-skus')) ?? {} }
     catch { return {} }
@@ -153,12 +154,28 @@ function App() {
   const phoneValid = /^[0-9]{8}$/.test(phone)
   const showPhoneWarning = !phoneValid && (phoneChecked || phone.length > 8 || /[^0-9]/.test(phone))
 
-  const loadCatalog = () => api('products').then(rows => {
-    setProducts(sorted(rows)); setPreview(false)
-  }).catch(() => { setProducts(seed); setPreview(true) })
+  async function loadCatalog() {
+    const request = ++catalogRequest.current
+    try {
+      const rows = await api('products')
+      if (request !== catalogRequest.current) return
+      setProducts(sorted(rows))
+      setPreview(false)
+    } catch {
+      if (request !== catalogRequest.current) return
+      setProducts(previous => previous.length ? previous : seed)
+      setPreview(true)
+    }
+  }
 
   useEffect(() => {
-    const update = () => { setPage(location.hash.slice(1) || 'shop'); setError(''); window.scrollTo(0, 0) }
+    const update = () => {
+      const nextPage = location.hash.slice(1) || 'shop'
+      setPage(nextPage)
+      setError('')
+      window.scrollTo(0, 0)
+      if (['shop', 'cart', 'checkout'].includes(nextPage)) void loadCatalog()
+    }
     window.addEventListener('hashchange', update)
     void loadCatalog()
     api('vendors/me').then(setVendor).catch(() => {})
@@ -189,6 +206,9 @@ function App() {
   const sourceProduct = sellerItems.find(product => product.id === Number(productId))
 
   const items = products.filter(product => cart[product.sku]).map(product => ({ ...productText(product), quantity: cart[product.sku] }))
+  const stockIssues = items.filter(item => item.stockQuantity != null && item.quantity > item.stockQuantity)
+  const stockWarning = item => item.stockQuantity === 0 ? t('Out of stock') :
+    t('Available quantity {count}').replace('{count}', new Intl.NumberFormat(language + '-OM').format(item.stockQuantity))
   const count = items.reduce((sum, item) => sum + item.quantity, 0)
   const total = items.reduce((sum, item) => sum + item.quantity * item.price, 0)
   const visible = products.filter(product => (filter === 'All products' || product.category === filter) &&
@@ -219,6 +239,10 @@ function App() {
   }
 
   function submitOrder(event, useGoogleAccount) {
+    if (stockIssues.length) {
+      event.preventDefault()
+      return
+    }
     if (!nameValid || !phoneValid) {
       event.preventDefault()
       setNameChecked(true)
@@ -270,6 +294,7 @@ function App() {
   const orderItems = <div className="groups">{Object.entries(group(items, item => item.vendorName)).map(([name, rows]) =>
     <section className="vendor-group" key={name}><h2><bdi>{name}</bdi></h2>{rows.map(item => <div className="cart-line" key={item.id}>
       <ProductImage product={item} category={t(item.category)} /><div><strong dir="auto">{item.name}</strong><div className="muted">{money(item.price)}</div>
+      {stockIssues.includes(item) && <p className="error">{stockWarning(item)}</p>}
       <div className="qty"><button aria-label={t('Decrease quantity') + ' – ' + item.name} onClick={() => changeQuantity(item, -1)}>−</button>
         <span aria-label={t('Quantity')}>{item.quantity}</span>
         <button aria-label={t('Increase quantity') + ' – ' + item.name} disabled={item.quantity >= cartLimit(item)} onClick={() => changeQuantity(item, 1)}>+</button>
@@ -278,7 +303,8 @@ function App() {
   const summary = <aside className="panel summary"><h2>{t('Order summary')}</h2>
     <p><span>{rtl ? t('Items in cart') + ' ' + count : count + (count === 1 ? ' item' : ' items')}</span><strong>{money(total)}</strong></p>
     <p><span>{t('Payment')}</span><span>{t('Cash on delivery')}</span></p><p className="due"><strong>{t('Total due')}</strong><strong>{money(total)}</strong></p>
-    {page === 'cart' && <a className="primary wide" href="#checkout">{t('Place order')} <span>{rtl ? '←' : '→'}</span></a>}
+    {page === 'cart' && (stockIssues.length ? <button className="primary wide" disabled>{t('Place order')}</button> :
+      <a className="primary wide" href="#checkout">{t('Place order')} <span>{rtl ? '←' : '→'}</span></a>)}
   </aside>
 
   return <>
@@ -323,6 +349,9 @@ function App() {
       {page === 'cart' && <section className="inner"><a className="back" href="#">{backArrow} {t('Continue shopping')}</a><h1>{t('Your cart')}</h1>
         {items.length ? <div className="columns">{orderItems}{summary}</div> : <p>{t('Your cart is empty.')} <a href="#">{t('Browse the catalog')}</a>.</p>}</section>}
       {page === 'checkout' && <section className="inner"><a className="back" href="#cart">{backArrow} {t('Back to cart')}</a><h1>{t('Confirm your order')}</h1>
+        {stockIssues.length > 0 && <ul className="error checkout-stock-issues" role="alert">
+          {stockIssues.map(item => <li key={item.id}><bdi>{item.name}</bdi> · {stockWarning(item)}</li>)}
+        </ul>}
         {items.length ? <div className="columns">
           <CheckoutAccess api={api} t={t} onModeChange={() => setError('')}>
             {(useGoogleAccount, switching) => <form className="panel form" noValidate onSubmit={event => submitOrder(event, useGoogleAccount)}>
@@ -343,7 +372,7 @@ function App() {
               </label>
               {showPhoneWarning && <p id="phone-warning" className="error" role="alert">{t(phoneWarning)}</p>}
               <p id="phone-help" className="muted">{t('We’ll use this number to contact you about your order and delivery.')}</p>
-              {errorMessage}<button className="primary wide" disabled={busy || switching || preview}>{t(busy ? 'Confirming order…' : 'Confirm order')}</button>
+              {errorMessage}<button className="primary wide" disabled={busy || switching || preview || stockIssues.length > 0}>{t(busy ? 'Confirming order…' : 'Confirm order')}</button>
               {preview && <p className="muted">{t('Connect the DeskKit server to place an order.')}</p>}
             </form>}
           </CheckoutAccess>
