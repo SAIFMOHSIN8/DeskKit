@@ -64,6 +64,7 @@ function readPhoto(file) {
 }
 
 function ProductForm({ product, editing, t, busy, errorMessage, onSubmit }) {
+  const [initialStock] = useState(editing ? product.stockQuantity ?? null : null)
   const [imageMode, setImageMode] = useState(product ? 'keep' : 'upload')
   const [imageUrl, setImageUrl] = useState('')
   const [file, setFile] = useState(null)
@@ -80,10 +81,14 @@ function ProductForm({ product, editing, t, busy, errorMessage, onSubmit }) {
   const preview = imageMode === 'keep' ? product.imageUrl :
     imageMode === 'upload' ? filePreview : imageUrl.startsWith('https://') ? imageUrl : null
 
-  return <form className="panel form" onSubmit={event => onSubmit(event, async data => ({
-    ...data, price: Number(data.price), copyFromProductId: editing ? null : product?.id,
-    photo: imageMode === 'upload' ? await readPhoto(file) : null,
-  }))}>
+  return <form className="panel form" onSubmit={event => onSubmit(event, async ({ stockQuantity, ...data }) => {
+    const stock = stockQuantity === '' ? null : Number(stockQuantity)
+    return {
+      ...data, price: Number(data.price), copyFromProductId: editing ? null : product?.id,
+      stockQuantity: stock === initialStock ? null : stock, expectedStockQuantity: initialStock,
+      photo: imageMode === 'upload' ? await readPhoto(file) : null,
+    }
+  })}>
     <label>{t('Product name')}<input name="name" required maxLength="100" defaultValue={product?.name} /></label>
     <label>{t('Category')}<select name="category" required defaultValue={product?.category}>
       {categories.map(category => <option key={category} value={category}>{t(category)}</option>)}
@@ -91,6 +96,8 @@ function ProductForm({ product, editing, t, busy, errorMessage, onSubmit }) {
     <label>{t('Description')}<textarea name="description" required maxLength="500" defaultValue={product?.description} /></label>
     <label>{t('Price in OMR')}<input name="price" type="number" step="0.001" min="0.001" max="99999"
       required defaultValue={product?.price} /></label>
+    <label>{t('Stock quantity')}<input name="stockQuantity" type="number" inputMode="numeric" min="0" max="2147483647"
+      step="1" required={!editing || initialStock !== null} defaultValue={initialStock ?? ''} /></label>
     <label>{t('Product photo')}<select value={imageMode} onChange={event => {
       setImageMode(event.target.value); setFile(null)
     }}>
