@@ -75,7 +75,7 @@ api.MapGet("/products", async (StoreDb db) =>
             product.Category, product.Name, product.Description, product.Price, product.ImageUrl, product.StockQuantity))
         .ToListAsync());
 
-api.MapPost("/orders", async (CheckoutInput input, HttpContext context, StoreDb db) =>
+api.MapPost("/orders", async (CheckoutInput input, HttpContext context, StoreDb db, CancellationToken cancellationToken) =>
 {
     var name = input.Name?.Trim() ?? string.Empty;
     var phone = input.Phone?.Trim();
@@ -103,8 +103,8 @@ api.MapPost("/orders", async (CheckoutInput input, HttpContext context, StoreDb 
     }
 
     var ids = input.Items.Select(line => line.ProductId).ToArray();
-    var products = await db.Products.Include(product => product.Vendor)
-        .Where(product => !product.IsHidden && ids.Contains(product.Id)).ToDictionaryAsync(product => product.Id);
+    var products = await db.Products.AsNoTracking().Include(product => product.Vendor)
+        .Where(product => ids.Contains(product.Id)).ToDictionaryAsync(product => product.Id, cancellationToken);
     if (products.Count != ids.Length)
     {
         return Bad("An item in your cart is unavailable. Refresh the catalog and try again.");
@@ -113,6 +113,31 @@ api.MapPost("/orders", async (CheckoutInput input, HttpContext context, StoreDb 
     var customer = input.UseGoogleAccount ? await CheckoutAccounts.GetCustomer(context) : null;
     if (input.UseGoogleAccount && customer is null) return CheckoutAccounts.Expired();
 
+    await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+    // Lock product rows in the same order across orders. A null count remains untracked.
+    foreach (var line in input.Items.OrderBy(line => line.ProductId))
+    {
+        var updated = await db.Products.Where(product => product.Id == line.ProductId && !product.IsHidden
+                && (product.StockQuantity == null || product.StockQuantity >= line.Quantity))
+            .ExecuteUpdateAsync(setters => setters.SetProperty(product => product.StockQuantity,
+                product => product.StockQuantity - line.Quantity), cancellationToken);
+        if (updated == 1) continue;
+
+        await transaction.RollbackAsync(cancellationToken);
+        var availableQuantity = await db.Products.AsNoTracking()
+            .Where(product => product.Id == line.ProductId && !product.IsHidden)
+            .Select(product => product.StockQuantity).SingleOrDefaultAsync(cancellationToken) ?? 0;
+        var unavailableProduct = products[line.ProductId];
+        return Results.Conflict(new
+        {
+            message = "Stock changed. Review your cart and try again.",
+            stockConflict = new { unavailableProduct.Sku, availableQuantity }
+        });
+    }
+
+    var trackedProducts = (await db.Products.AsNoTracking()
+        .Where(product => ids.Contains(product.Id) && product.StockQuantity != null)
+        .Select(product => product.Id).ToListAsync(cancellationToken)).ToHashSet();
     var order = new Order
     {
         CustomerName = name, Phone = phone, Address = address, CustomerGoogleId = customer?.Id,
@@ -123,13 +148,15 @@ api.MapPost("/orders", async (CheckoutInput input, HttpContext context, StoreDb 
         order.Items.Add(new OrderItem
         {
             ProductId = product.Id, ProductName = product.Name, VendorId = product.VendorId,
-            VendorName = product.Vendor.StoreName, Quantity = line.Quantity, UnitPrice = product.Price
+            VendorName = product.Vendor.StoreName, Quantity = line.Quantity, UnitPrice = product.Price,
+            StockReserved = trackedProducts.Contains(product.Id)
         });
     }
 
     order.Total = order.Items.Sum(item => item.UnitPrice * item.Quantity);
     db.Orders.Add(order);
-    await db.SaveChangesAsync();
+    await db.SaveChangesAsync(cancellationToken);
+    await transaction.CommitAsync(cancellationToken);
     return Results.Ok(new
     {
         orderId = $"DK-{order.Id:D4}",
