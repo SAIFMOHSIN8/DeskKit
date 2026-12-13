@@ -209,8 +209,8 @@ function App() {
 
   const items = products.filter(product => cart[product.sku]).map(product => ({ ...productText(product), quantity: cart[product.sku] }))
   const stockIssues = items.filter(item => item.stockQuantity != null && item.quantity > item.stockQuantity)
-  const stockWarning = item => item.stockQuantity === 0 ? t('Out of stock') :
-    t('Available quantity {count}').replace('{count}', new Intl.NumberFormat(language + '-OM').format(item.stockQuantity))
+  const availableQuantity = count => t('Available quantity {count}').replace('{count}', new Intl.NumberFormat(language + '-OM').format(count))
+  const stockWarning = item => item.stockQuantity === 0 ? t('Out of stock') : availableQuantity(item.stockQuantity)
   const count = items.reduce((sum, item) => sum + item.quantity, 0)
   const total = items.reduce((sum, item) => sum + item.quantity * item.price, 0)
   const visible = products.filter(product => (filter === 'All products' || product.category === filter) &&
@@ -424,6 +424,13 @@ function App() {
         {!vendor ? <p><a href="#login">{t('Sign in to manage your products.')}</a></p> :
           sellerItems.length ? <div className="grid">{sellerItems.map(productText).map(product => <article className="card" key={product.id}><ProductImage product={product} category={t(product.category)} />
             <div className="card-body"><h3 dir="auto">{product.name}</h3><p dir="auto">{product.description}</p><strong>{money(product.price)}</strong>
+              <div className="seller-stock">
+                {product.stockQuantity == null ? <span className="muted">{t('Stock not set')}</span> :
+                  product.stockQuantity === 0 ? <span className="stock-unavailable">{t('Out of stock')}</span> : <>
+                    <span>{availableQuantity(product.stockQuantity)}</span>
+                    {product.stockQuantity <= 5 && <span className="pickup-status">{t('Low stock')}</span>}
+                  </>}
+              </div>
               {product.isHidden && <span className="listing-status">{t('Hidden from the shop')}</span>}
               <div className="seller-actions listing-actions">
                 <a href={'#edit/' + product.id}>{t('Edit')}</a>
