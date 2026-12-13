@@ -1,0 +1,15 @@
+# Demo catalog sources
+
+Atlas Displays, Keyspace Gaming, and Workbench Supply are fictional demo vendors. Their nine listings use real models and locally bundled product photos. Prices are rounded demo values based on the Oman-facing listings below, checked on 13 December 2026. Stock counts are examples for testing checkout.
+
+| DeskKit SKU | Product photo | Oman price reference |
+|---|---|---|
+| `ATL-P2425H` | [Dateks](https://www.dateks.lv/images/pic/1200/1200/933/1692.jpg) | [Bawwaba](https://bawwaba.om/dell-pro-24inch-p2425h-full-hd-ips-monitor.html) |
+| `ATL-PA278QV` | [ASUS](https://sg.store.asus.com/media/catalog/product/p/r/proart_display_pa278qv_main.png) | [Microless Oman](https://oman.microless.com/product/asus-proart-pa278qv-display-27-wqhd-2560-x-1440-monitor-100-srgb-rec-709-e-2-ips-displayport-hdmi-dvi-d-mini-dp-75-hz-calman-verified-eye-care-anti-glare-90lm05l1-b03370/offers/) |
+| `ATL-27GP850` | [LG](https://www.lg.com/content/dam/channel/wcms/nl/images/monitor/27gp850-b_aeu_eebn_nl_c/gallery/450-0.jpg) | [Ubuy Oman](https://www.ubuy.com.om/en/product/N1TYVD850-lg-27gp850-b-ultragear-gaming-monitor-27-inch-qhd-2560-x-1440-nano-ips-display-1ms-response-time-165hz-refresh-rate-nvidia) |
+| `KEY-G305` | [Mwave](https://cdn.mwave.com.au/images/400/logitech_g305_lightspeed_wireless_gaming_mouse_black_ac37722_4.jpg) | [Microless Oman](https://oman.microless.com/product/logitech-g305-lightspeed-wireless-gaming-mouse-black/) |
+| `KEY-K2HE` | [Next Store](https://www.nextstore.com.kw/media/catalog/product/cache/7f2cbc20de134c5c7602f14e73f3ad43/k/2/k2h-q1-ar_0001_layer_0_copy_2.jpg) | [Noon Oman](https://www.noon.com/oman-en/electronics-and-mobiles/keychron/) |
+| `KEY-HX60` | [Albagame](https://www.albagame.al/cdn/shop/files/hyperx_alloy_origins_60_us_2_ang.png?v=1744969091&width=2048) | [Microless Oman](https://oman.microless.com/product/hyperx-alloy-origins-60-mechanical-gaming-keyboard-ultra-compact-60-form-factor-dual-throw-pbt-keys-rgb-led-backlight-christmas-software-compatible-linear-hyperx-red-switch-hkbo1s-rb-us-g/) |
+| `WBS-MX3S` | [Logitech](https://resource.logitech.com/w_544%2Ch_466%2Car_7%3A6%2Cc_pad%2Cq_auto%2Cf_auto%2Cdpr_1.0/d_transparent.gif/content/dam/logitech/en/products/mice/mx-master-3s/migration-assets-for-delorean-2025/gallery/mx-master-3s-left-profile-view-graphite.png) | [Microless Oman](https://oman.microless.com/product/logitech-mx-master-3s-wireless-performance-mouse-with-ultra-fast-scrolling-7-buttons-8000-dpi-resolution-quiet-clicks-usb-c-bluetooth-10m-operating-distance-graphite-910-006559-910-007500/) |
+| `WBS-45363` | [UGREEN](https://eu.ugreen.com/products/revodok-pro-6-in-1-usb-c-hub-4k-60hz) | [Microless Oman](https://oman.microless.com/b/ugreen/) |
+| `WBS-DESKMAT` | [Rozetka](https://content2.rozetka.com.ua/goods/images/big/659158520.png) | [Microless Oman](https://oman.microless.com/product/logitech-desk-mat-studio-series-mouse-pad-anti-slip-base-spill-resistant-anti-fraying-stitches-nylon-polyester-mid-gray-956-000052/?offer_id=435736) |
