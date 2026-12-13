@@ -43,6 +43,8 @@ public sealed class Order
     public Guid? ThawaniReference { get; set; }
     public string? ThawaniSessionId { get; set; }
     public DateTimeOffset? PaidAt { get; set; }
+    internal WhatsAppStage? WhatsAppStage { get; set; }
+    public bool WhatsAppArabic { get; set; }
     public List<OrderItem> Items { get; set; } = [];
 }
 
@@ -106,6 +108,9 @@ public sealed class StoreDb(DbContextOptions<StoreDb> options) : IdentityDbConte
                 AND name = N'IX_Orders_ThawaniReference')
             EXEC(N'CREATE UNIQUE INDEX IX_Orders_ThawaniReference ON dbo.Orders (ThawaniReference)
                 WHERE ThawaniReference IS NOT NULL');
+        IF COL_LENGTH(N'dbo.Orders', N'WhatsAppStage') IS NULL
+            ALTER TABLE dbo.Orders ADD WhatsAppStage int NULL,
+                WhatsAppArabic bit NOT NULL CONSTRAINT DF_Orders_WhatsAppArabic DEFAULT (0);
         COMMIT TRANSACTION;
         """);
 
@@ -123,6 +128,7 @@ public sealed class StoreDb(DbContextOptions<StoreDb> options) : IdentityDbConte
         model.Entity<Order>().Property(order => order.CustomerGoogleId).HasMaxLength(255);
         model.Entity<Order>().Property(order => order.ThawaniSessionId).HasMaxLength(128);
         model.Entity<Order>().HasIndex(order => order.ThawaniReference).IsUnique();
+        model.Entity<Order>().Property(order => order.WhatsAppStage);
         model.Entity<Order>().Property(order => order.Total).HasPrecision(15, 3);
         model.Entity<OrderItem>().Property(item => item.UnitPrice).HasPrecision(12, 3);
     }

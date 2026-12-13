@@ -16,6 +16,10 @@ RUN dotnet publish server/DeskKit.csproj --no-restore -c Release -o /app
 
 FROM mcr.microsoft.com/dotnet/aspnet:10.0
 WORKDIR /app
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends fonts-dejavu-core \
+    && cp /usr/share/fonts/truetype/dejavu/DejaVuSans.ttf /usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf /app/ \
+    && rm -rf /var/lib/apt/lists/*
 COPY --from=backend /app ./
 COPY --from=frontend /src/client/dist ./wwwroot
 ENV ASPNETCORE_HTTP_PORTS=8080

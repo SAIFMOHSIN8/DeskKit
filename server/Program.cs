@@ -23,6 +23,13 @@ authentication.AddIdentityCookies();
 builder.Services.AddHttpClient<ThawaniCheckout>(client => client.Timeout = TimeSpan.FromSeconds(8))
     .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });
 builder.Services.AddHostedService<PendingThawaniPayments>();
+builder.Services.AddDataProtection();
+builder.Services.AddHttpClient<WhatsAppCheckout>(client => client.Timeout = TimeSpan.FromSeconds(10))
+    .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });
+builder.Services.AddHostedService<WhatsAppNotifications>();
+QuestPDF.Settings.License = QuestPDF.Infrastructure.LicenseType.Community;
+// Unsupported characters in customer-entered names must not prevent delivery of the receipt.
+QuestPDF.Settings.ThrowOnMissingTextGlyphs = false;
 var googleConfigured = CheckoutAccounts.AddCustomerSignIn(authentication, builder.Configuration);
 builder.Services.AddAuthorization();
 builder.Services.AddRateLimiter(options =>
@@ -62,6 +69,7 @@ app.UseAuthorization();
 var api = app.MapGroup("/api");
 CheckoutAccounts.MapCheckoutAccounts(api, googleConfigured);
 ThawaniCheckout.MapEndpoints(api);
+WhatsAppCheckout.MapEndpoints(api);
 api.MapGet("/product-photos/{id:guid}", async (Guid id, HttpContext context, StoreDb db) =>
 {
     var photo = await db.ProductPhotos.AsNoTracking().SingleOrDefaultAsync(item => item.Id == id);
@@ -80,7 +88,7 @@ api.MapGet("/products", async (StoreDb db) =>
         .ToListAsync());
 
 api.MapPost("/orders", async (CheckoutInput input, HttpContext context, StoreDb db, ThawaniCheckout thawani,
-    CancellationToken cancellationToken) =>
+    WhatsAppCheckout whatsApp, CancellationToken cancellationToken) =>
 {
     if (input.PayOnline && !thawani.Enabled) return Bad("Online test payments are unavailable.");
     var name = input.Name?.Trim() ?? string.Empty;
@@ -147,6 +155,8 @@ api.MapPost("/orders", async (CheckoutInput input, HttpContext context, StoreDb 
     var order = new Order
     {
         CustomerName = name, Phone = phone, Address = address, CustomerGoogleId = customer?.Id,
+        WhatsAppStage = input.WhatsAppReceipt && whatsApp.Enabled ? WhatsAppStage.ConfirmationPending : null,
+        WhatsAppArabic = input.Language == "ar",
     };
     foreach (var line in input.Items)
     {
@@ -268,7 +278,7 @@ static IResult Bad(string message) => Results.BadRequest(new { message });
 
 record CheckoutInput(
     string? Phone, List<CartLine>? Items, string? Name = null, string? Address = null, bool UseGoogleAccount = false,
-    bool PayOnline = false);
+    bool PayOnline = false, bool WhatsAppReceipt = false, string? Language = null);
 record CartLine(int ProductId, int Quantity);
 record RegisterInput(string? StoreName, string? Email, string? Password);
 record LoginInput(string? Email, string? Password);
