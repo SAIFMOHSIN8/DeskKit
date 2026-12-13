@@ -137,7 +137,15 @@ public static class StoreSeeder
             await File.ReadAllTextAsync(path), new JsonSerializerOptions(JsonSerializerDefaults.Web)
         ) ?? throw new InvalidOperationException("The catalog seed file is empty.");
 
-        var knownSkus = (await db.Products.Select(product => product.Sku).ToListAsync()).ToHashSet();
+        await using var transaction = await db.Database.BeginTransactionAsync();
+        await db.Database.ExecuteSqlRawAsync("""
+            DECLARE @lockResult int;
+            EXEC @lockResult = sys.sp_getapplock @Resource = N'DeskKitCatalogSeed',
+                @LockMode = N'Exclusive', @LockOwner = N'Transaction', @LockTimeout = 30000;
+            IF @lockResult < 0 THROW 50002, 'Could not lock the DeskKit catalog for seeding.', 1;
+            """);
+        var existingStock = await db.Products.AsNoTracking()
+            .ToDictionaryAsync(product => product.Sku, product => product.StockQuantity, StringComparer.OrdinalIgnoreCase);
         foreach (var group in rows.GroupBy(row => row.VendorName))
         {
             var slug = group.First().Sku.Split('-')[0].ToLowerInvariant();
@@ -155,16 +163,28 @@ public static class StoreSeeder
                 }
             }
 
-            foreach (var row in group.Where(row => !knownSkus.Contains(row.Sku)))
+            foreach (var row in group)
             {
+                if (existingStock.TryGetValue(row.Sku, out var currentStock))
+                {
+                    if (currentStock is null && row.StockQuantity is int startingStock)
+                    {
+                        await db.Products.Where(product => product.Sku == row.Sku && product.VendorId == vendor.Id
+                                && product.StockQuantity == null)
+                            .ExecuteUpdateAsync(setters => setters.SetProperty(product => product.StockQuantity, startingStock));
+                    }
+                    continue;
+                }
                 db.Products.Add(new Product
                 {
                     Sku = row.Sku, VendorId = vendor.Id, Name = row.Name, Category = row.Category,
-                    Description = row.Description, Price = row.Price, ImageUrl = row.ImageUrl
+                    Description = row.Description, Price = row.Price, ImageUrl = row.ImageUrl,
+                    StockQuantity = row.StockQuantity
                 });
             }
         }
 
         await db.SaveChangesAsync();
+        await transaction.CommitAsync();
     }
 }
