@@ -49,12 +49,14 @@ The online option appears only when both test keys and a valid return origin are
 
 ## Optional WhatsApp confirmations and PDF receipts
 
-1. Activate the [Twilio Sandbox for WhatsApp](https://www.twilio.com/docs/whatsapp/sandbox) and join it on the phone you plan to test with. Send a message to the Sandbox to open a 24-hour customer service window for the custom confirmation and PDF.
-2. Set `DESKKIT_TWILIO_ACCOUNT_SID` and `DESKKIT_TWILIO_AUTH_TOKEN` in your local `.env`. Set `DESKKIT_TWILIO_MEDIA_ORIGIN` to the HTTPS origin where Twilio can reach the receipt route `/api/whatsapp/receipts/*`. The origin has no path. Use a test deployment or a proxy that exposes the receipt route. A localhost URL is unreachable from Twilio.
-3. Rebuild with `docker compose up --build -d --wait web`. Check out with the sandbox-enrolled Oman phone number and select the WhatsApp checkbox. Expect an order confirmation followed by a separate PDF. Confirm the number and total match the receipt shown in DeskKit.
-4. Test cash on delivery and a paid Thawani test order. Also try an order with the option unchecked and leave a Thawani order unpaid. These checks should produce neither message.
+DeskKit can send a test receipt through [WPPConnect Server](https://github.com/wppconnect-team/wppconnect-server). WPPConnect is an unofficial WhatsApp Web integration. Use a dedicated test account. Its Manager is bound to localhost, and DeskKit can send only to one configured Oman phone number.
 
-The option appears when all three settings are valid. The server sends messages in the background after the order is confirmed, using the checkout language. Twilio fetches the receipt through an order-specific URL that expires after one hour. Messaging errors may prevent the confirmation or attachment from arriving. They do not change the order. The worker retries HTTP 429 responses and avoids automatic resends after an uncertain network response.
+1. From the project directory, run `python3 setup-wppconnect.py +968XXXXXXXX` using the test recipient's WhatsApp number. The script starts the optional WPPConnect service in the same Compose project and saves its admin key and per-session token to the local `.env`.
+2. Open `http://localhost:21465/manager/`. Sign in with the `DESKKIT_WPP_SECRET_KEY` from `.env`. Create or start the session named **deskkit** and scan its QR code from **WhatsApp → Linked devices → Link a device** on the sending phone. Wait for the session to show connected.
+3. Run `docker compose up --build -d --wait web`. Use the configured test recipient at checkout and select the WhatsApp checkbox. Expect one WhatsApp message with the order number in the caption and the PDF attached.
+4. Verify a cash-on-delivery order and a paid Thawani test order. Leaving the box unchecked or leaving a Thawani payment pending should produce no message.
+
+The PDF is sent directly inside the Compose network. A disconnected session leaves the receipt queued until it reconnects. DeskKit retries rate-limited requests and avoids resending after an ambiguous response. Messaging errors do not change the order. Keep the server key and session token out of Git and preserve the WPPConnect volumes if you want the phone to stay linked between runs.
 
 Server-side PDFs use [QuestPDF](https://www.questpdf.com/license/community.html) under its Community License for this demo. Check eligibility before using it in another deployment.
 
