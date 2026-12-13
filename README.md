@@ -47,6 +47,17 @@ Guest checkout works with these credentials left blank. Google signs customers i
 The online option appears only when both test keys and a valid return origin are configured. DeskKit only contacts Thawani's UAT host. Keep test keys out of Git. The order list and sales reports show online orders after payment has been verified.
 
 
+## Optional WhatsApp confirmations and PDF receipts
+
+1. Activate the [Twilio Sandbox for WhatsApp](https://www.twilio.com/docs/whatsapp/sandbox) and join it on the phone you plan to test with. Send a message to the Sandbox to open a 24-hour customer service window for the custom confirmation and PDF.
+2. Set `DESKKIT_TWILIO_ACCOUNT_SID` and `DESKKIT_TWILIO_AUTH_TOKEN` in your local `.env`. Set `DESKKIT_TWILIO_MEDIA_ORIGIN` to the HTTPS origin where Twilio can reach the receipt route `/api/whatsapp/receipts/*`. The origin has no path. Use a test deployment or a proxy that exposes the receipt route. A localhost URL is unreachable from Twilio.
+3. Rebuild with `docker compose up --build -d --wait web`. Check out with the sandbox-enrolled Oman phone number and select the WhatsApp checkbox. Expect an order confirmation followed by a separate PDF. Confirm the number and total match the receipt shown in DeskKit.
+4. Test cash on delivery and a paid Thawani test order. Also try an order with the option unchecked and leave a Thawani order unpaid. These checks should produce neither message.
+
+The option appears when all three settings are valid. The server sends messages in the background after the order is confirmed, using the checkout language. Twilio fetches the receipt through an order-specific URL that expires after one hour. Messaging errors may prevent the confirmation or attachment from arriving. They do not change the order. The worker retries HTTP 429 responses and avoids automatic resends after an uncertain network response.
+
+Server-side PDFs use [QuestPDF](https://www.questpdf.com/license/community.html) under its Community License for this demo. Check eligibility before using it in another deployment.
+
 ## Stock and order cancellation
 
 Vendors set a stock quantity when publishing a new or duplicated listing. Existing listings keep selling with an unconfirmed count until their vendor sets one. Confirming an order reserves stock for the listings that have a count.
