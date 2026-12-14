@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react'
+import SalesBreakdown from './SalesBreakdown.jsx'
 
 const emptyFilters = { from: '', through: '', productId: '' }
 
@@ -73,6 +74,7 @@ export default function SellerSales({ api, language, money, productText, product
         <div className="panel"><dt>{t('Units ordered')}</dt><dd>{numberFormat.format(report.unitsOrdered)}</dd></div>
         <div className="panel"><dt>{t('Order value')}</dt><dd><bdi>{money(report.orderValue)}</bdi></dd></div>
       </dl>
+      <SalesBreakdown report={report} products={products} productText={productText} language={language} money={money} t={t} />
       <section className="panel sales-lines" aria-labelledby="sales-lines-title" aria-busy={status === 'loading'}>
         <h2 id="sales-lines-title">{t('Order lines')}</h2>
         {report.lines.length === 0 ? <p className="muted">{t('No orders match these filters.')}</p> :

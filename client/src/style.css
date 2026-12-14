@@ -534,6 +534,39 @@
 .sales-totals dt { color: var(--muted); font-size: .88rem; }
 .sales-totals dd { margin: 6px 0 0; font-size: clamp(1.1rem, 2.4vw, 1.55rem); font-weight: 750; overflow-wrap: anywhere; }
 .sales-totals .panel { border-inline-start: 3px solid var(--accent-line); }
+.sales-breakdown { display: grid; gap: 14px; }
+.sales-breakdown-heading { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; }
+.sales-breakdown-heading h2 { margin: 0; }
+.sales-chart-controls { display: flex; flex-wrap: wrap; gap: 6px; }
+.sales-chart-controls button {
+  min-height: 40px;
+  padding: 5px 10px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--surface);
+  font-size: .85rem;
+  font-weight: 650;
+}
+.sales-chart-controls button:hover { border-color: var(--control-line); }
+.sales-chart-controls button[aria-pressed="true"] {
+  border-color: var(--accent-line);
+  background: var(--accent-soft);
+  color: var(--accent-text);
+}
+.sales-chart-groupings { padding-bottom: 12px; border-bottom: 1px solid var(--line); }
+.sales-chart { display: grid; gap: 12px; list-style: none; padding: 0; margin: 0; }
+.sales-chart-row {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(48px, 4fr) minmax(120px, max-content);
+  align-items: center;
+  gap: 6px 16px;
+  font-size: .9rem;
+}
+.sales-chart-label { min-width: 0; overflow-wrap: anywhere; }
+.sales-chart-track { display: block; height: 10px; border-radius: 6px; background: var(--accent-soft); overflow: hidden; }
+.sales-chart-track span { display: block; height: 100%; border-radius: inherit; background: var(--accent-line); }
+.sales-chart-value { justify-self: end; font-weight: 700; font-variant-numeric: tabular-nums; }
+.sales-breakdown > .text-button { justify-self: start; }
 .sales-table { overflow-x: auto; }
 .sales-table:focus-visible { outline: 2px solid var(--brass); outline-offset: -2px; }
 .sales-table table { width: 100%; min-width: 540px; border-collapse: collapse; font-size: .9rem; }
@@ -554,6 +587,8 @@
   .sales-filters label:last-of-type, .sales-filter-actions { grid-column: 1 / -1; }
   .sales-totals { gap: 8px; }
   .sales-totals .panel { padding: 10px 8px; }
+  .sales-chart-row { grid-template-columns: minmax(48px, 1fr) max-content; }
+  .sales-chart-label { grid-column: 1 / -1; }
 }
 .seller-orders {
   display: grid;
