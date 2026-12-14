@@ -135,7 +135,13 @@
 
 .filters button:hover,
 .filters button[aria-pressed="true"] { color: var(--accent-text); }
-.filters button[aria-pressed="true"] { border-bottom-color: var(--accent-text); }
+.filters button[aria-pressed="true"] { border-bottom-color: var(--accent-line); }
+
+:root[data-theme="dark"] input::placeholder,
+:root[data-theme="dark"] textarea::placeholder {
+  color: var(--muted);
+  opacity: 1;
+}
 
 .catalog .grid { gap: 22px 0; }
 .catalog .card {
@@ -188,7 +194,7 @@
 }
 
 .catalog .card-actions button {
-  border-color: var(--accent-text);
+  border-color: var(--accent);
   background: var(--accent);
   color: var(--on-accent);
 }
@@ -361,7 +367,7 @@
 
 .seller-bar nav a:hover,
 .seller-bar nav a[aria-current="page"] { color: var(--accent-text); }
-.seller-bar nav a[aria-current="page"] { border-bottom-color: var(--accent-text); }
+.seller-bar nav a[aria-current="page"] { border-bottom-color: var(--accent-line); }
 .seller-page-heading { margin-bottom: 16px; }
 .seller-page-heading h1 { margin: 0; }
 
@@ -524,5 +530,5 @@
   width: 16px;
   height: 16px;
   margin: 2px 0 0;
-  accent-color: var(--accent-text);
+  accent-color: var(--accent-line);
 }
