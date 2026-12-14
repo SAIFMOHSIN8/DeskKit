@@ -139,6 +139,7 @@ function App() {
   }
   const [page, setPage] = useState(location.hash.slice(1) || 'shop')
   const [products, setProducts] = useState([])
+  const [catalogLoading, setCatalogLoading] = useState(true)
   const [preview, setPreview] = useState(false)
   const catalogRequest = useRef(0)
   const [cart, setCart] = useState(() => {
@@ -147,6 +148,7 @@ function App() {
   })
   const [filter, setFilter] = useState('All products')
   const [search, setSearch] = useState('')
+  const [catalogSort, setCatalogSort] = useState('featured')
   const [receipt, setReceipt] = useState(null)
   const [onlineAvailable, setOnlineAvailable] = useState(false)
   const [whatsAppOptions, setWhatsAppOptions] = useState(null)
@@ -186,6 +188,8 @@ function App() {
       if (request !== catalogRequest.current) return
       setProducts(previous => previous.length ? previous : seed)
       setPreview(true)
+    } finally {
+      if (request === catalogRequest.current) setCatalogLoading(false)
     }
   }
 
@@ -267,6 +271,10 @@ function App() {
   const visible = products.filter(product => (filter === 'All products' || product.category === filter) &&
     [product.name, product.vendorName, product.category, product.description, productText(product).name,
       productText(product).description, t(product.category)].join(' ').toLowerCase().includes(search.trim().toLowerCase()))
+  if (catalogSort === 'price-low') visible.sort((a, b) => a.price - b.price)
+  if (catalogSort === 'price-high') visible.sort((a, b) => b.price - a.price)
+  const countLabel = t(visible.length === 1 ? '{count} product' : '{count} products')
+    .replace('{count}', new Intl.NumberFormat(language + '-OM').format(visible.length))
 
   function changeQuantity(product, amount) {
     setCart(previous => {
@@ -402,24 +410,41 @@ function App() {
           <p>{t('Monitors, mechanical keyboards and everyday desk essentials from independent sellers.')}</p>
         </section>
         {preview && <p className="preview" role="status">{t('Catalog preview. Connect the DeskKit server to place an order.')}</p>}
-        <section id="catalog" className="catalog">
-          <div className="section-top"><h2>{t('Shop the catalog')}</h2><input aria-label={t('Search products')} placeholder={t('Search gear…')} value={search} onChange={e => setSearch(e.target.value)} /></div>
-          <div className="filters" aria-label={t('Product categories')}>{['All products', ...categories].map(category =>
+        <section id="catalog" className="catalog" aria-label={t('Shop the catalog')} aria-busy={catalogLoading}>
+          <div className="catalog-toolbar">
+            <input type="search" aria-label={t('Search products')} placeholder={t('Search gear…')} value={search} onChange={e => setSearch(e.target.value)} />
+            <div className="catalog-controls">
+              <span className="muted" role="status">{catalogLoading ? t('Loading products…') : countLabel}</span>
+              <label>{t('Sort by')} <select value={catalogSort} onChange={event => setCatalogSort(event.target.value)}>
+                <option value="featured">{t('Featured')}</option>
+                <option value="price-low">{t('Price: low to high')}</option>
+                <option value="price-high">{t('Price: high to low')}</option>
+              </select></label>
+              {(search || filter !== 'All products' || catalogSort !== 'featured') &&
+                <button className="text-button" onClick={() => { setSearch(''); setFilter('All products'); setCatalogSort('featured') }}>{t('Reset filters')}</button>}
+            </div>
+          </div>
+          <div className="filters" role="group" aria-label={t('Product categories')}>{['All products', ...categories].map(category =>
             <button key={category} aria-pressed={filter === category} onClick={() => setFilter(category)}>{t(category)}</button>)}</div>
-          {visible.length === 0 && <p className="muted">{t('No products found.')}</p>}
+          {!catalogLoading && visible.length === 0 && <p className="muted">{t('No products found.')}</p>}
           <div className="grid">{visible.map(productText).map(product => {
             const soldOut = product.stockQuantity === 0
             const atLimit = (cart[product.sku] ?? 0) >= cartLimit(product)
             const availability = product.stockQuantity == null ? 'Stock not confirmed' : soldOut ? 'Out of stock' : 'In stock'
             return <article className="card" key={product.id}>
               <ProductImage product={product} category={t(product.category)} /><div className="card-body"><h3 dir="auto">{product.name}</h3>
-                <div className="seller">{t('Sold by')} <bdi>{product.vendorName}</bdi></div><p dir="auto">{product.description}</p>
+                <div className="seller">{t('Sold by')} <bdi>{product.vendorName}</bdi></div>
                 <span className={soldOut ? 'stock-status stock-unavailable' : 'stock-status'}>{t(availability)}</span>
                 <div className="card-actions"><strong>{money(product.price)}</strong>
                   <button disabled={atLimit} onClick={() => { changeQuantity(product, 1); setNotice('Added to cart') }}>
                     {t(atLimit && !soldOut ? 'Limit reached' : 'Add to cart')}
                   </button>
-                </div></div></article>
+                </div>
+                <details className="catalog-details">
+                  <summary>{t('Product details')}</summary>
+                  <p dir="auto">{product.description}</p>
+                </details>
+              </div></article>
           })}</div>
         </section>
       </>}
