@@ -2,6 +2,8 @@
 
 DeskKit's seed vendors are fictional. The 15 branded listings below use real models and locally bundled product photos. Prices are rounded demo values based on the Oman-facing listings below, checked on 13 December 2026. The original unbranded listings use demo illustrations with white backgrounds. Stock counts are examples for testing checkout.
 
+The 80 expanded listings are unbranded demo products with illustrative white-background packshots bundled under `client/public/products/catalog/expansion/`. Their English and Arabic descriptions, OMR prices, and stock counts are fixture data. The product images illustrate that data and are generated for the demo.
+
 | DeskKit SKU | Product photo | Oman price reference |
 |---|---|---|
 | `ATL-P2425H` | [Dateks](https://www.dateks.lv/images/pic/1200/1200/933/1692.jpg) | [Bawwaba](https://bawwaba.om/dell-pro-24inch-p2425h-full-hd-ips-monitor.html) |

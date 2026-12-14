@@ -17,7 +17,7 @@ docker compose up --build -d
 docker compose logs -f web
 ```
 
-Open http://localhost:8080. The startup seeder adds 30 listings across six demo vendors. It inserts missing products by SKU and fills unset demo stock quantities once. Listing edits, stock changes, and sold-out quantities survive restarts. The container stores SQL data in a named volume. See [demo catalog sources](shared/catalog-sources.md).
+Open http://localhost:8080. The startup seeder adds 110 listings across 19 demo vendors. It inserts missing products by SKU and fills unset demo stock quantities once. Listing edits, stock changes, and sold-out quantities survive restarts. The container stores SQL data in a named volume. See [demo catalog sources](shared/catalog-sources.md).
 
 The SQL Server image uses linux/amd64. On an Apple Silicon Mac, Docker runs the image under emulation. If the database cannot start, use the competition SQL Server or Azure SQL instance. Give the app a connection string for an empty DeskKit database with schema creation permission.
 
