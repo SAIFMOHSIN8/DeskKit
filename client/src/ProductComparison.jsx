@@ -1,5 +1,6 @@
 import React from 'react'
 import { ProductImage } from './ProductDetails.jsx'
+import { comparisonSpecs } from './comparisonSpecs.js'
 
 export const comparisonLimit = 3
 
@@ -34,11 +35,14 @@ export default function ProductComparison({ products, money, t, productText, onR
   if (!products.length) return <p className="muted">{t('Select two or three products from the same category to compare.')}</p>
 
   const listings = products.map(raw => ({ raw, ...productText(raw) }))
+  const specs = comparisonSpecs(products)
   const availability = item => item.stockQuantity == null ? 'Stock not confirmed' : item.stockQuantity === 0 ? 'Out of stock' : 'In stock'
   const rows = [
     ['Price', item => <bdi>{money(item.price)}</bdi>],
     ['Seller', item => <bdi>{item.vendorName}</bdi>],
     ['Availability', item => t(availability(item))],
+    ...specs.map(([label, values]) => [label, (_item, index) => values[index]
+      ? <bdi>{t(values[index])}</bdi> : t('Not specified')]),
     ['Description', item => <p dir="auto">{item.description}</p>],
   ]
 
