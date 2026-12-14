@@ -157,6 +157,19 @@
 .catalog-filter-options select { width: min(208px, 100%); }
 .catalog-filter-options input[type="number"] { width: 6.5rem; }
 .catalog-filter-options [aria-invalid="true"] { border-color: var(--error); }
+.catalog-filter-chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 16px; padding: 0; list-style: none; }
+.catalog-filter-chips button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 34px;
+  border: 1px solid var(--control-line);
+  border-radius: 18px;
+  padding: 4px 10px;
+  background: var(--accent-soft);
+  font-size: .85rem;
+}
+
 :root[data-theme="dark"] input::placeholder,
 :root[data-theme="dark"] textarea::placeholder {
   color: var(--muted);

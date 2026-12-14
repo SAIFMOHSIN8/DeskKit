@@ -298,6 +298,12 @@ function App() {
     return [product.name, product.vendorName, product.category, product.description, localized.name,
       localized.description, t(product.category)].join(' ').toLocaleLowerCase(language).includes(query)
   })
+  const activeCatalogFilters = [
+    inStock && ['inStock', '', t('In stock only'), () => setCatalogFilter('inStock', false)],
+    seller && ['seller', t('Seller'), seller, () => setCatalogFilter('seller', '')],
+    minPrice !== '' && ['minPrice', t('Minimum price'), money(min), () => setCatalogFilter('minPrice', '')],
+    maxPrice !== '' && ['maxPrice', t('Maximum price'), money(max), () => setCatalogFilter('maxPrice', '')],
+  ].filter(Boolean)
   if (catalogSort === 'price-low') visible.sort((a, b) => a.price - b.price)
   if (catalogSort === 'price-high') visible.sort((a, b) => b.price - a.price)
   const countLabel = t(visible.length === 1 ? '{count} product' : '{count} products')
@@ -461,7 +467,7 @@ function App() {
                 <option value="price-low">{t('Price: low to high')}</option>
                 <option value="price-high">{t('Price: high to low')}</option>
               </select></label>
-              {(search || filter !== 'All products' || catalogSort !== 'featured' || inStock || seller || minPrice !== '' || maxPrice !== '') &&
+              {(search || filter !== 'All products' || catalogSort !== 'featured' || activeCatalogFilters.length > 0) &&
                 <button className="text-button" type="button" onClick={() => {
                   setSearch(''); setFilter('All products'); setCatalogSort('featured'); setCatalogFilters(emptyCatalogFilters)
                 }}>{t('Reset filters')}</button>}
@@ -488,6 +494,13 @@ function App() {
             </fieldset>
           </div>
           {invalidPriceRange && <p id="catalog-price-error" className="error" role="alert">{t('Enter a valid price range from lowest to highest.')}</p>}
+          {activeCatalogFilters.length > 0 && <ul className="catalog-filter-chips" aria-label={t('Active filters')}>
+            {activeCatalogFilters.map(([key, label, value, clear]) => <li key={key}>
+              <button type="button" onClick={clear} aria-label={t('Remove filter: {filter}').replace('{filter}', [label, value].filter(Boolean).join(' '))}>
+                {label && <span>{label}</span>}<bdi>{value}</bdi><span aria-hidden="true">×</span>
+              </button>
+            </li>)}
+          </ul>}
           {!catalogLoading && !invalidPriceRange && visible.length === 0 && <p className="muted">{t('No products found.')}</p>}
           <div className="grid">{visible.map(productText).map(product => {
             const soldOut = product.stockQuantity === 0

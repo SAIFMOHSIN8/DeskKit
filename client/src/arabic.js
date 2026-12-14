@@ -30,6 +30,8 @@ export const arabic = {
   Min: 'من',
   Max: 'إلى',
   'Enter a valid price range from lowest to highest.': 'أدخل نطاق أسعار صحيحًا من الأقل إلى الأعلى.',
+  'Active filters': 'الفلاتر المفعّلة',
+  'Remove filter: {filter}': 'إزالة الفلتر: {filter}',
   'Loading products…': 'جارٍ تحميل المنتجات…',
   '{count} product': 'المنتجات: {count}',
   '{count} products': 'المنتجات: {count}',
