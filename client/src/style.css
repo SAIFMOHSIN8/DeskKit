@@ -208,9 +208,64 @@
 }
 
 .seller-actions { flex-wrap: wrap; }
-.listing-actions { margin-top: 12px; gap: 10px; }
+.seller-bar,
+.seller-page-heading {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 12px 24px;
+}
+
+.seller-bar {
+  border-bottom: 1px solid var(--line);
+  margin-bottom: 20px;
+}
+
+.seller-bar strong { overflow-wrap: anywhere; }
+.seller-bar nav { display: flex; flex-wrap: wrap; gap: 0 20px; }
+.seller-bar nav a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  border-bottom: 3px solid transparent;
+  font-weight: 650;
+}
+
+.seller-bar nav a:hover,
+.seller-bar nav a[aria-current="page"] { color: var(--accent); }
+.seller-bar nav a[aria-current="page"] { border-bottom-color: var(--accent); }
+.seller-page-heading { margin-bottom: 16px; }
+.seller-page-heading h1 { margin: 0; }
+
+.seller-listing {
+  display: grid;
+  grid-template-columns: 84px minmax(0, 1fr) minmax(125px, auto) auto;
+  grid-template-areas: "photo info stock actions";
+  align-items: start;
+  gap: 10px 18px;
+  padding-block: 16px;
+  border-top: 1px solid var(--line);
+}
+
+.seller-listing .product-image { grid-area: photo; font-size: .72rem; }
+.seller-listing-info { grid-area: info; overflow-wrap: anywhere; }
+.seller-listing-info h2 { font-size: 1.05rem; margin-bottom: 4px; }
+.seller-listing-info p { margin: 4px 0 0; color: var(--muted); }
+.seller-listing-stock { grid-area: stock; }
+.seller-listing .seller-stock { margin-block: 0 4px; }
+.listing-actions { grid-area: actions; gap: 10px; }
 .listing-actions a { color: var(--accent); text-decoration: underline; text-underline-offset: 3px; }
-.listing-status { color: var(--muted); font-size: .82rem; margin-top: 6px; }
+.listing-status { color: var(--muted); font-size: .82rem; }
+
+@media (max-width: 820px) {
+  .seller-listing {
+    grid-template-columns: 64px minmax(0, 1fr);
+    grid-template-areas: "photo info" ". stock" ". actions";
+  }
+}
+
+.seller-order { border-radius: 6px; }
 .sales-filters {
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr));
   align-items: end;
@@ -225,6 +280,7 @@
 }
 .sales-totals dt { color: var(--muted); font-size: .9rem; }
 .sales-totals dd { margin: 4px 0 0; font-size: 1.3rem; font-weight: 700; }
+.sales-totals .panel { border-inline-start: 3px solid var(--accent); }
 .sales-table { overflow-x: auto; }
 .sales-table table { width: 100%; border-collapse: collapse; }
 .sales-table th, .sales-table td { padding: 10px 12px; text-align: start; border-bottom: 1px solid var(--line); }

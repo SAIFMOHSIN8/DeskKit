@@ -376,6 +376,17 @@ function App() {
   }
 
   const errorMessage = error && <p className="error" role="alert">{rtl ? arabic[error] ?? arabic['Review your details and try again.'] : error}</p>
+  const sellerNavigation = vendor && <div className="seller-bar">
+    <strong><bdi>{vendor.storeName}</bdi></strong>
+    <nav aria-label={t('Seller dashboard')}>
+      {[['seller', 'My products'], ['orders', 'My Orders'], ['sales', 'Sales']].map(([route, label]) =>
+        <a key={route} href={'#' + route} aria-current={page === route ? 'page' : undefined}>{t(label)}</a>)}
+    </nav>
+    <button className="text-button" type="button" onClick={async () => {
+      try { await api('vendors/logout', {}); setVendor(null); setSellerItems([]); go('shop') }
+      catch (problem) { setError(problem.message) }
+    }}>{t('Sign out')}</button>
+  </div>
   const orderItems = <div className="groups">{Object.entries(group(items, item => item.vendorName)).map(([name, rows]) =>
     <section className="vendor-group" key={name}><h2><bdi>{name}</bdi></h2>{rows.map(item => <div className="cart-line" key={item.id}>
       <ProductImage product={item} category={t(item.category)} /><div><strong dir="auto">{item.name}</strong><div className="muted">{money(item.price)}</div>
@@ -563,16 +574,25 @@ function App() {
           <a href={page === 'register' ? '#login' : '#register'}>{t(page === 'register' ? 'Already a seller? Sign in' : 'Create a vendor account')}</a>
         </form>
       </section>}
-      {page === 'seller' && <section className="inner"><div className="section-top"><div><p className="muted"><bdi>{vendor?.storeName}</bdi></p><h1>{t('My products')}</h1></div>
-        {vendor && <div className="seller-actions"><a href="#orders">{t('My Orders')}</a><a href="#sales">{t('Sales')}</a>
-          <a className="primary" href="#publish">{t('Add product')}</a><button onClick={async () => {
-          try { await api('vendors/logout', {}); setVendor(null); setSellerItems([]); go('shop') }
-          catch (problem) { setError(problem.message) }
-        }}>{t('Sign out')}</button></div>}</div>
+      {page === 'seller' && <section className="inner">
+        {sellerNavigation}
+        <div className="seller-page-heading">
+          <h1>{t('My products')}</h1>
+          {vendor && <a className="primary" href="#publish">{t('Add product')}</a>}
+        </div>
         {errorMessage}
         {!vendor ? <p><a href="#login">{t('Sign in to manage your products.')}</a></p> :
-          sellerItems.length ? <div className="grid">{sellerItems.map(productText).map(product => <article className="card" key={product.id}><ProductImage product={product} category={t(product.category)} />
-            <div className="card-body"><h3 dir="auto">{product.name}</h3><p dir="auto">{product.description}</p><strong>{money(product.price)}</strong>
+          sellerItems.length ? <div className="seller-inventory">{sellerItems.map(productText).map(product => <article className="seller-listing" key={product.id}>
+            <ProductImage product={product} category={t(product.category)} />
+            <div className="seller-listing-info">
+              <h2 dir="auto">{product.name}</h2>
+              <strong>{money(product.price)}</strong>
+              <details className="catalog-details">
+                <summary>{t('Product details')}</summary>
+                <p dir="auto">{product.description}</p>
+              </details>
+            </div>
+            <div className="seller-listing-stock">
               <div className="seller-stock">
                 {product.stockQuantity == null ? <span className="muted">{t('Stock not set')}</span> :
                   product.stockQuantity === 0 ? <span className="stock-unavailable">{t('Out of stock')}</span> : <>
@@ -581,23 +601,24 @@ function App() {
                   </>}
               </div>
               {product.isHidden && <span className="listing-status">{t('Hidden from the shop')}</span>}
-              <div className="seller-actions listing-actions">
+            </div>
+            <div className="seller-actions listing-actions">
                 <a href={'#edit/' + product.id}>{t('Edit')}</a>
                 <a href={'#duplicate/' + product.id}>{t('Duplicate')}</a>
                 <button type="button" disabled={changingVisibility !== null}
                   onClick={() => changeVisibility(product)}>{t(product.isHidden ? 'Relist' : 'Hide')}</button>
-              </div>
             </div></article>)}</div> :
             <p>{t('Your catalog is empty.')} <a href="#publish">{t('Add your first product')}</a>.</p>}
       </section>}
       {page === 'orders' && <section className="inner">
-        <a className="back" href="#seller">{backArrow} {t('My products')}</a>
+        {sellerNavigation}
         <h1>{t('My Orders')}</h1>
+        {errorMessage}
         {vendor ? <SellerOrders api={api} language={language} t={t} /> :
           <p><a href="#login">{t('Sign in to see your orders.')}</a></p>}
       </section>}
       {page === 'sales' && <section className="inner">
-        <a className="back" href="#seller">{backArrow} {t('My products')}</a>
+        {sellerNavigation}
         <h1>{t('Sales')}</h1>
         {errorMessage}
         {vendor ? <SellerSales api={api} language={language} money={money} productText={productText} products={sellerItems} t={t} /> :
