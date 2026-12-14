@@ -10,10 +10,14 @@ export function ProductImage({ product, category = product.category, loading = '
 
 export default function ProductDetails({
   product, products, productText, t, money, language, api, preview, quantityInCart, limit, onAdd,
+  normalizePhone, phonePrefix,
 }) {
   const [details, setDetails] = useState(null)
   const [failed, setFailed] = useState(false)
   const [attempt, setAttempt] = useState(0)
+  const [savingReview, setSavingReview] = useState(false)
+  const [reviewError, setReviewError] = useState('')
+  const [reviewPosted, setReviewPosted] = useState(false)
 
   useEffect(() => {
     if (preview) return
@@ -33,6 +37,37 @@ export default function ProductDetails({
   const soldOut = product.stockQuantity === 0
   const availability = soldOut ? 'Out of stock' : product.stockQuantity == null ? 'Stock not confirmed' : 'In stock'
   const dateFormat = new Intl.DateTimeFormat(language + '-OM', { dateStyle: 'medium', timeZone: 'Asia/Muscat' })
+  const numberFormat = new Intl.NumberFormat(language + '-OM')
+
+  async function submitReview(event) {
+    event.preventDefault()
+    if (savingReview) return
+    const form = event.currentTarget
+    const fields = new FormData(form)
+    const phone = normalizePhone(fields.get('phone'))
+    setReviewError('')
+    setReviewPosted(false)
+    if (!/^[0-9]{8}$/.test(phone)) {
+      setReviewError('Enter exactly 8 digits after +968.')
+      return
+    }
+    setSavingReview(true)
+    try {
+      const review = await api('products/' + product.id + '/reviews', {
+        orderNumber: fields.get('orderNumber'),
+        phone: phonePrefix + phone,
+        rating: Number(fields.get('rating')),
+        comment: fields.get('comment'),
+      })
+      setDetails(previous => ({ ...previous, reviews: [review, ...previous.reviews].slice(0, 30) }))
+      form.reset()
+      setReviewPosted(true)
+    } catch (error) {
+      setReviewError(error.message)
+    } finally {
+      setSavingReview(false)
+    }
+  }
 
   return <>
     <div className="product-overview">
@@ -58,13 +93,42 @@ export default function ProductDetails({
         details.reviews.length ? <ul className="product-reviews">
           {details.reviews.map(review => <li key={review.id}>
             <div className="product-review-heading">
-              <strong>{t('{rating} out of 5').replace('{rating}', review.rating)}</strong>
+              <strong>{t('{rating} out of 5').replace('{rating}', numberFormat.format(review.rating))}</strong>
               <span>{t('Verified buyer')}</span>
               <time dateTime={review.publishedAt}>{dateFormat.format(new Date(review.publishedAt))}</time>
             </div>
             <p dir="auto">{review.comment}</p>
           </li>)}
         </ul> : <p className="muted">{t('No reviews yet.')}</p>}
+      {details && !preview && !failed && <details className="product-review-form">
+        <summary>{t('Write a review')}</summary>
+        <p className="muted">{t('Use your order number and checkout phone. Only your rating and review will be public.')}</p>
+        <form className="form" onSubmit={submitReview}>
+          <div className="checkout-location">
+            <label>{t('Order number')}
+              <input name="orderNumber" required maxLength={13} placeholder="DK-0001" dir="ltr" autoCapitalize="characters" />
+            </label>
+            <label>{t('Checkout phone')}
+              <span className="checkout-phone" dir="ltr">
+                <span className="checkout-phone-prefix" aria-hidden="true">{phonePrefix}</span>
+                <input name="phone" type="tel" inputMode="numeric" autoComplete="tel-national" required maxLength={24} />
+              </span>
+            </label>
+          </div>
+          <label>{t('Rating')}
+            <select name="rating" defaultValue="" required>
+              <option value="">{t('Choose a rating')}</option>
+              {[5, 4, 3, 2, 1].map(rating => <option key={rating} value={rating}>
+                {t('{rating} out of 5').replace('{rating}', numberFormat.format(rating))}
+              </option>)}
+            </select>
+          </label>
+          <label>{t('Your review')}<textarea name="comment" dir="auto" required maxLength={1000} /></label>
+          {reviewError && <p className="error" role="alert">{t(reviewError)}</p>}
+          <button className="primary" type="submit" disabled={savingReview}>{t(savingReview ? 'Publishing review…' : 'Publish review')}</button>
+          {reviewPosted && <p role="status">{t('Your review was published.')}</p>}
+        </form>
+      </details>}
     </section>
     {related.length > 0 && <section className="product-section" aria-labelledby="related-products-title">
       <h2 id="related-products-title">{t('More from')} <bdi>{product.vendorName}</bdi></h2>
