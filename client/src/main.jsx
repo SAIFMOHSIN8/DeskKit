@@ -124,8 +124,20 @@ function ProductForm({ product, editing, t, busy, errorMessage, onSubmit }) {
 
 function App() {
   const [language, setLanguage] = useState(() => localStorage.getItem('deskkit-language') === 'ar' ? 'ar' : 'en')
+  const [darkMode, setDarkMode] = useState(() => document.documentElement.dataset.theme === 'dark')
   const rtl = language === 'ar'
   const t = label => rtl ? arabic[label] ?? label : label
+  function toggleTheme() {
+    const nextTheme = darkMode ? 'light' : 'dark'
+    document.documentElement.dataset.theme = nextTheme
+    document.querySelector('meta[name="theme-color"]').content = darkMode ? '#ffffff' : '#111412'
+    setDarkMode(!darkMode)
+    try {
+      localStorage.setItem('deskkit-theme', nextTheme)
+    } catch {
+      // The current page still follows the toggle when storage is unavailable.
+    }
+  }
   const money = value => rtl ? Number(value).toFixed(3) + ' ر.ع.' : 'OMR ' + Number(value).toFixed(3)
   const backArrow = rtl ? '→' : '←'
   const productText = product => localizeProduct(product, language)
@@ -410,6 +422,9 @@ function App() {
           <button type="button" lang="en" aria-pressed={!rtl} onClick={() => setLanguage('en')}>English</button>
           <button type="button" lang="ar" aria-pressed={rtl} onClick={() => setLanguage('ar')}>عربي</button>
         </div>
+        <button className="theme-switch" type="button" aria-label={t('Dark mode')} aria-pressed={darkMode} onClick={toggleTheme}>
+          <span aria-hidden="true">☀︎</span><span aria-hidden="true">☾</span>
+        </button>
         <a className="cart-link" href="#cart">{t('Cart')} <span>{count}</span></a></nav>
     </div></header>
     <main className="shell">

@@ -4,7 +4,17 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="description" content="Shop monitors, keyboards, mice and desk accessories from independent sellers on DeskKit." />
-    <meta name="theme-color" content="#f6f6f1" />
+    <meta name="theme-color" content="#ffffff" />
+    <script>
+      try {
+        if (localStorage.getItem('deskkit-theme') === 'dark') {
+          document.documentElement.dataset.theme = 'dark'
+          document.querySelector('meta[name="theme-color"]').content = '#111412'
+        }
+      } catch {
+        // Light mode is the default when storage is unavailable.
+      }
+    </script>
     <title>DeskKit · Better gear for your desk</title>
   </head>
   <body>

@@ -273,6 +273,35 @@
   color: var(--accent-text);
 }
 
+.theme-switch {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  direction: ltr;
+  min-height: 36px;
+  padding: 2px;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: var(--surface);
+  color: var(--muted);
+}
+
+.theme-switch span {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  font-size: 1rem;
+  line-height: 1;
+}
+
+.theme-switch[aria-pressed="false"] span:first-child,
+.theme-switch[aria-pressed="true"] span:last-child {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
 [dir="rtl"] .hero h1,
 [dir="rtl"] .inner h1,
 [dir="rtl"] .card h3 {

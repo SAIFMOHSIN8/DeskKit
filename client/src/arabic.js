@@ -2,6 +2,7 @@ import seed from '../../shared/catalog.json'
 
 export const arabic = {
   'Website language': 'لغة الموقع',
+  'Dark mode': 'الوضع الداكن',
   'Seller dashboard': 'لوحة تحكم البائع',
   'Sell on DeskKit': 'بع على ديسك كِت',
   Cart: 'السلة',
