@@ -7,6 +7,7 @@ import CheckoutAccess from './CheckoutAccess.jsx'
 import SellerSales from './SellerSales.jsx'
 import SellerOrders from './SellerOrders.jsx'
 import ProductDetails, { ProductImage } from './ProductDetails.jsx'
+import ProductComparison, { CompareToggle, ComparisonBar, comparisonLimit } from './ProductComparison.jsx'
 import { deliveryLocationText, downloadReceipt } from './receiptPdf.js'
 import './style.css'
 
@@ -159,6 +160,7 @@ function App() {
   const [search, setSearch] = useState('')
   const [catalogSort, setCatalogSort] = useState('featured')
   const [catalogFilters, setCatalogFilters] = useState(emptyCatalogFilters)
+  const [compareSkus, setCompareSkus] = useState([])
   const [receipt, setReceipt] = useState(null)
   const [onlineAvailable, setOnlineAvailable] = useState(false)
   const [whatsAppOptions, setWhatsAppOptions] = useState(null)
@@ -209,7 +211,7 @@ function App() {
       setPage(nextPage)
       setError('')
       window.scrollTo(0, 0)
-      if (['shop', 'cart', 'checkout'].includes(nextPage) || nextPage.startsWith('product/')) void loadCatalog()
+      if (['shop', 'cart', 'checkout', 'compare'].includes(nextPage) || nextPage.startsWith('product/')) void loadCatalog()
     }
     window.addEventListener('hashchange', update)
     void loadCatalog()
@@ -273,6 +275,17 @@ function App() {
   const sourceProduct = sellerItems.find(product => product.id === Number(productId))
   const viewingProduct = /^product\/([1-9]\d*)$/.exec(page)
   const selectedProduct = viewingProduct && products.find(product => product.id === Number(viewingProduct[1]))
+  const compareListings = compareSkus.map(sku => products.find(product => product.sku === sku)).filter(Boolean)
+  const comparison = compareListings.filter(product => product.category === compareListings[0].category)
+  const clearComparison = () => setCompareSkus([])
+
+  function toggleComparison(product) {
+    if (comparison.some(item => item.sku === product.sku)) {
+      setCompareSkus(previous => previous.filter(sku => sku !== product.sku))
+    } else if (comparison.length < comparisonLimit && (!comparison.length || comparison[0].category === product.category)) {
+      setCompareSkus([...comparison.map(item => item.sku), product.sku])
+    }
+  }
 
   const items = products.filter(product => cart[product.sku]).map(product => ({ ...productText(product), quantity: cart[product.sku] }))
   const stockIssues = items.filter(item => item.stockQuantity != null && item.quantity > item.stockQuantity)
@@ -501,6 +514,7 @@ function App() {
               </button>
             </li>)}
           </ul>}
+          <ComparisonBar products={comparison} onClear={clearComparison} t={t} />
           {!catalogLoading && !invalidPriceRange && visible.length === 0 && <p className="muted">{t('No products found.')}</p>}
           <div className="grid">{visible.map(productText).map(product => {
             const soldOut = product.stockQuantity === 0
@@ -518,6 +532,7 @@ function App() {
                     {t(atLimit && !soldOut ? 'Limit reached' : 'Add to cart')}
                   </button>
                 </div>
+                <CompareToggle product={product} selected={comparison} onToggle={toggleComparison} t={t} />
               </div></article>
           })}</div>
         </section>
@@ -530,6 +545,12 @@ function App() {
           quantityInCart={cart[selectedProduct.sku] ?? 0} limit={cartLimit(selectedProduct)}
           onAdd={() => { changeQuantity(selectedProduct, 1); setNotice('Added to cart') }} /> :
           <h1>{t(catalogLoading ? 'Loading products…' : 'Product unavailable.')}</h1>}
+      </section>}
+      {page === 'compare' && <section className="inner">
+        <a className="back" href="#">{backArrow} {t('Back to products')}</a>
+        <h1>{t('Compare products')}</h1>
+        <ProductComparison products={comparison} money={money} t={t}
+          productText={productText} loading={catalogLoading} onRemove={toggleComparison} onClear={clearComparison} />
       </section>}
       {page === 'cart' && <section className="inner"><a className="back" href="#">{backArrow} {t('Continue shopping')}</a><h1>{t('Your cart')}</h1>
         {items.length ? <div className="columns">{orderItems}{summary}</div> : <p>{t('Your cart is empty.')} <a href="#">{t('Browse the catalog')}</a>.</p>}</section>}
