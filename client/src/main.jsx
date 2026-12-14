@@ -397,11 +397,11 @@ function App() {
         <button className="remove" onClick={() => changeQuantity(item, -item.quantity)}>{t('Remove')}</button>
       </div></div><strong>{money(item.price * item.quantity)}</strong></div>)}</section>)}</div>
   const summary = <aside className="panel summary"><h2>{t('Order summary')}</h2>
-    <p><span>{rtl ? t('Items in cart') + ' ' + count : count + (count === 1 ? ' item' : ' items')}</span><strong>{money(total)}</strong></p>
+    <p><span>{t('Items in cart')}</span><strong>{new Intl.NumberFormat(language + '-OM').format(count)}</strong></p>
     {page === 'checkout' && <p><span>{t('Payment')}</span><span>{t(paymentMethod === 'online' ? 'Pay online (test)' : 'Cash on delivery')}</span></p>}
-    <p className="due"><strong>{t('Total due')}</strong><strong>{money(total)}</strong></p>
-    {page === 'cart' && (stockIssues.length ? <button className="primary wide" disabled>{t('Place order')}</button> :
-      <a className="primary wide" href="#checkout">{t('Place order')} <span>{rtl ? '←' : '→'}</span></a>)}
+    <p className="due"><strong>{t('Total due')}</strong><strong><bdi>{money(total)}</bdi></strong></p>
+    {page === 'cart' && (stockIssues.length ? <button className="primary wide" disabled>{t('Continue to checkout')}</button> :
+      <a className="primary wide" href="#checkout">{t('Continue to checkout')} <span aria-hidden="true">{rtl ? '←' : '→'}</span></a>)}
   </aside>
 
   return <>
@@ -461,7 +461,7 @@ function App() {
       </>}
       {page === 'cart' && <section className="inner"><a className="back" href="#">{backArrow} {t('Continue shopping')}</a><h1>{t('Your cart')}</h1>
         {items.length ? <div className="columns">{orderItems}{summary}</div> : <p>{t('Your cart is empty.')} <a href="#">{t('Browse the catalog')}</a>.</p>}</section>}
-      {page === 'checkout' && <section className="inner"><a className="back" href="#cart">{backArrow} {t('Back to cart')}</a><h1>{t('Confirm your order')}</h1>
+      {page === 'checkout' && <section className="inner"><a className="back" href="#cart">{backArrow} {t('Back to cart')}</a><h1>{t('Checkout')}</h1>
         {pendingPayment && <p><a href={`#payment/${pendingPayment.reference}`}>{t('Check your pending payment')}</a></p>}
         {stockIssues.length > 0 && <ul className="error checkout-stock-issues" role="alert">
           {stockIssues.map(item => <li key={item.id}><bdi>{item.name}</bdi> · {stockWarning(item)}</li>)}
@@ -486,31 +486,34 @@ function App() {
               </label>
               {showPhoneWarning && <p id="phone-warning" className="error" role="alert">{t(phoneWarning)}</p>}
               <p id="phone-help" className="muted">{t('We’ll use this number to contact you about your order and delivery.')}</p>
-              <div className="checkout-location">
-                <label>{t('Governorate')}
-                  <select name="governorateId" required value={governorateId} onChange={event => {
-                    setGovernorateId(event.target.value)
-                    setWilayatId('')
-                    setError('')
-                  }}>
-                    <option value="">{t('Select governorate')}</option>
-                    {governorates.map(governorate => <option key={governorate.id} value={governorate.id}>
-                      {rtl ? governorate.arabic : governorate.name}
-                    </option>)}
-                  </select>
-                </label>
-                <label>{t('Wilayat')}
-                  <select name="wilayatId" required disabled={!selectedGovernorate} value={wilayatId} onChange={event => {
-                    setWilayatId(event.target.value)
-                    setError('')
-                  }}>
-                    <option value="">{t('Select wilayat')}</option>
-                    {selectedGovernorate?.wilayats.map(wilayat => <option key={wilayat.id} value={wilayat.id}>
-                      {rtl ? wilayat.arabic : wilayat.name}
-                    </option>)}
-                  </select>
-                </label>
-              </div>
+              <fieldset className="checkout-location-group">
+                <legend>{t('Delivery location')}</legend>
+                <div className="checkout-location">
+                  <label>{t('Governorate')}
+                    <select name="governorateId" required value={governorateId} onChange={event => {
+                      setGovernorateId(event.target.value)
+                      setWilayatId('')
+                      setError('')
+                    }}>
+                      <option value="">{t('Select governorate')}</option>
+                      {governorates.map(governorate => <option key={governorate.id} value={governorate.id}>
+                        {rtl ? governorate.arabic : governorate.name}
+                      </option>)}
+                    </select>
+                  </label>
+                  <label>{t('Wilayat')}
+                    <select name="wilayatId" required disabled={!selectedGovernorate} value={wilayatId} onChange={event => {
+                      setWilayatId(event.target.value)
+                      setError('')
+                    }}>
+                      <option value="">{t('Select wilayat')}</option>
+                      {selectedGovernorate?.wilayats.map(wilayat => <option key={wilayat.id} value={wilayat.id}>
+                        {rtl ? wilayat.arabic : wilayat.name}
+                      </option>)}
+                    </select>
+                  </label>
+                </div>
+              </fieldset>
               {whatsAppOptions?.enabled && <label className="whatsapp-opt-in">
                 <input name="whatsappReceipt" type="checkbox" />
                 <span>{t(whatsAppOptions.omanRecipients
