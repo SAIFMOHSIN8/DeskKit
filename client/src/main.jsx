@@ -6,6 +6,7 @@ import { arabic, localizeProduct } from './arabic.js'
 import CheckoutAccess from './CheckoutAccess.jsx'
 import SellerSales from './SellerSales.jsx'
 import SellerOrders from './SellerOrders.jsx'
+import ProductDetails, { ProductImage } from './ProductDetails.jsx'
 import { deliveryLocationText, downloadReceipt } from './receiptPdf.js'
 import './style.css'
 
@@ -51,11 +52,6 @@ async function api(path, payload, method = 'POST') {
     throw problem
   }
   return result
-}
-
-function ProductImage({ product, category = product.category }) {
-  return <div className="product-image"><img key={product.imageUrl} src={product.imageUrl} alt={product.name} loading="lazy"
-    onError={event => { event.currentTarget.hidden = true }} /><span>{category}</span></div>
 }
 
 const photoHint = 'Choose a JPG, PNG, or WebP image up to 5 MB.'
@@ -199,7 +195,7 @@ function App() {
       setPage(nextPage)
       setError('')
       window.scrollTo(0, 0)
-      if (['shop', 'cart', 'checkout'].includes(nextPage)) void loadCatalog()
+      if (['shop', 'cart', 'checkout'].includes(nextPage) || nextPage.startsWith('product/')) void loadCatalog()
     }
     window.addEventListener('hashchange', update)
     void loadCatalog()
@@ -261,6 +257,8 @@ function App() {
   const [sellerAction, productId] = page.split('/')
   const managingProduct = ['edit', 'duplicate'].includes(sellerAction)
   const sourceProduct = sellerItems.find(product => product.id === Number(productId))
+  const viewingProduct = /^product\/([1-9]\d*)$/.exec(page)
+  const selectedProduct = viewingProduct && products.find(product => product.id === Number(viewingProduct[1]))
 
   const items = products.filter(product => cart[product.sku]).map(product => ({ ...productText(product), quantity: cart[product.sku] }))
   const stockIssues = items.filter(item => item.stockQuantity != null && item.quantity > item.stockQuantity)
@@ -443,7 +441,10 @@ function App() {
             const atLimit = (cart[product.sku] ?? 0) >= cartLimit(product)
             const availability = product.stockQuantity == null ? 'Stock not confirmed' : soldOut ? 'Out of stock' : 'In stock'
             return <article className="card" key={product.id}>
-              <ProductImage product={product} category={t(product.category)} /><div className="card-body"><h3 dir="auto">{product.name}</h3>
+              <a className="catalog-product-image" href={'#product/' + product.id} aria-label={product.name}>
+                <ProductImage product={product} category={t(product.category)} />
+              </a>
+              <div className="card-body"><h3 dir="auto"><a href={'#product/' + product.id}>{product.name}</a></h3>
                 <div className="seller">{t('Sold by')} <bdi>{product.vendorName}</bdi></div>
                 <span className={soldOut ? 'stock-status stock-unavailable' : 'stock-status'}>{t(availability)}</span>
                 <div className="card-actions"><strong>{money(product.price)}</strong>
@@ -451,14 +452,18 @@ function App() {
                     {t(atLimit && !soldOut ? 'Limit reached' : 'Add to cart')}
                   </button>
                 </div>
-                <details className="catalog-details">
-                  <summary>{t('Product details')}</summary>
-                  <p dir="auto">{product.description}</p>
-                </details>
               </div></article>
           })}</div>
         </section>
       </>}
+      {viewingProduct && <section className="inner product-page">
+        <a className="back" href="#">{backArrow} {t('Back to products')}</a>
+        {selectedProduct ? <ProductDetails key={selectedProduct.id} product={productText(selectedProduct)}
+          products={products} productText={productText} t={t} money={money} language={language} api={api} preview={preview}
+          quantityInCart={cart[selectedProduct.sku] ?? 0} limit={cartLimit(selectedProduct)}
+          onAdd={() => { changeQuantity(selectedProduct, 1); setNotice('Added to cart') }} /> :
+          <h1>{t(catalogLoading ? 'Loading products…' : 'Product unavailable.')}</h1>}
+      </section>}
       {page === 'cart' && <section className="inner"><a className="back" href="#">{backArrow} {t('Continue shopping')}</a><h1>{t('Your cart')}</h1>
         {items.length ? <div className="columns">{orderItems}{summary}</div> : <p>{t('Your cart is empty.')} <a href="#">{t('Browse the catalog')}</a>.</p>}</section>}
       {page === 'checkout' && <section className="inner"><a className="back" href="#cart">{backArrow} {t('Back to cart')}</a><h1>{t('Checkout')}</h1>
