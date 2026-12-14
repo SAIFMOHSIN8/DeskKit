@@ -11,6 +11,7 @@ import { deliveryLocationText, downloadReceipt } from './receiptPdf.js'
 import './style.css'
 
 const categories = ['Monitors', 'Keyboards', 'Mice', 'Desk Accessories', 'Connectivity']
+const emptyCatalogFilters = { inStock: false }
 const group = (items, vendor) => Object.groupBy(items, vendor)
 const cartLimit = product => Math.min(20, product.stockQuantity ?? 20)
 const sorted = products => [...products].sort((a, b) => {
@@ -157,6 +158,7 @@ function App() {
   const [filter, setFilter] = useState('All products')
   const [search, setSearch] = useState('')
   const [catalogSort, setCatalogSort] = useState('featured')
+  const [catalogFilters, setCatalogFilters] = useState(emptyCatalogFilters)
   const [receipt, setReceipt] = useState(null)
   const [onlineAvailable, setOnlineAvailable] = useState(false)
   const [whatsAppOptions, setWhatsAppOptions] = useState(null)
@@ -278,9 +280,17 @@ function App() {
   const stockWarning = item => item.stockQuantity === 0 ? t('Out of stock') : availableQuantity(item.stockQuantity)
   const count = items.reduce((sum, item) => sum + item.quantity, 0)
   const total = items.reduce((sum, item) => sum + item.quantity * item.price, 0)
-  const visible = products.filter(product => (filter === 'All products' || product.category === filter) &&
-    [product.name, product.vendorName, product.category, product.description, productText(product).name,
-      productText(product).description, t(product.category)].join(' ').toLowerCase().includes(search.trim().toLowerCase()))
+  const { inStock } = catalogFilters
+  const setCatalogFilter = (key, value) => setCatalogFilters(previous => ({ ...previous, [key]: value }))
+  const query = search.trim().toLocaleLowerCase(language)
+  const visible = products.filter(product => {
+    if (inStock && !(product.stockQuantity > 0)) return false
+    if (filter !== 'All products' && product.category !== filter) return false
+    if (!query) return true
+    const localized = productText(product)
+    return [product.name, product.vendorName, product.category, product.description, localized.name,
+      localized.description, t(product.category)].join(' ').toLocaleLowerCase(language).includes(query)
+  })
   if (catalogSort === 'price-low') visible.sort((a, b) => a.price - b.price)
   if (catalogSort === 'price-high') visible.sort((a, b) => b.price - a.price)
   const countLabel = t(visible.length === 1 ? '{count} product' : '{count} products')
@@ -444,12 +454,18 @@ function App() {
                 <option value="price-low">{t('Price: low to high')}</option>
                 <option value="price-high">{t('Price: high to low')}</option>
               </select></label>
-              {(search || filter !== 'All products' || catalogSort !== 'featured') &&
-                <button className="text-button" onClick={() => { setSearch(''); setFilter('All products'); setCatalogSort('featured') }}>{t('Reset filters')}</button>}
+              {(search || filter !== 'All products' || catalogSort !== 'featured' || inStock) &&
+                <button className="text-button" type="button" onClick={() => {
+                  setSearch(''); setFilter('All products'); setCatalogSort('featured'); setCatalogFilters(emptyCatalogFilters)
+                }}>{t('Reset filters')}</button>}
             </div>
           </div>
           <div className="filters" role="group" aria-label={t('Product categories')}>{['All products', ...categories].map(category =>
             <button key={category} aria-pressed={filter === category} onClick={() => setFilter(category)}>{t(category)}</button>)}</div>
+          <div className="catalog-filter-options" role="group" aria-label={t('Catalog filters')}>
+            <label className="stock-filter"><input type="checkbox" checked={inStock}
+              onChange={event => setCatalogFilter('inStock', event.target.checked)} />{t('In stock only')}</label>
+          </div>
           {!catalogLoading && visible.length === 0 && <p className="muted">{t('No products found.')}</p>}
           <div className="grid">{visible.map(productText).map(product => {
             const soldOut = product.stockQuantity === 0

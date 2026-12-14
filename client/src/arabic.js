@@ -20,6 +20,8 @@ export const arabic = {
   'Price: low to high': 'السعر: من الأقل إلى الأعلى',
   'Price: high to low': 'السعر: من الأعلى إلى الأقل',
   'Reset filters': 'إعادة ضبط الفلاتر',
+  'Catalog filters': 'فلاتر المنتجات',
+  'In stock only': 'المتوفر فقط',
   'Loading products…': 'جارٍ تحميل المنتجات…',
   '{count} product': 'المنتجات: {count}',
   '{count} products': 'المنتجات: {count}',

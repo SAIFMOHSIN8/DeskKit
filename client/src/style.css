@@ -137,6 +137,19 @@
 .filters button[aria-pressed="true"] { color: var(--accent-text); }
 .filters button[aria-pressed="true"] { border-bottom-color: var(--accent-line); }
 
+.catalog-filter-options {
+  display: flex;
+  align-items: end;
+  flex-wrap: wrap;
+  gap: 10px 18px;
+  margin-bottom: 16px;
+}
+
+.catalog-filter-options label { font-size: .85rem; font-weight: 650; }
+.catalog-filter-options label { display: grid; gap: 4px; min-width: 0; }
+.catalog-filter-options .stock-filter { display: flex; align-items: center; gap: 7px; min-height: 40px; }
+.stock-filter input { margin: 0; accent-color: var(--accent-line); }
+
 :root[data-theme="dark"] input::placeholder,
 :root[data-theme="dark"] textarea::placeholder {
   color: var(--muted);
