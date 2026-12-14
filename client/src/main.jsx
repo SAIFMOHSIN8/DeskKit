@@ -11,7 +11,7 @@ import { deliveryLocationText, downloadReceipt } from './receiptPdf.js'
 import './style.css'
 
 const categories = ['Monitors', 'Keyboards', 'Mice', 'Desk Accessories', 'Connectivity']
-const emptyCatalogFilters = { inStock: false, seller: '' }
+const emptyCatalogFilters = { inStock: false, seller: '', minPrice: '', maxPrice: '' }
 const group = (items, vendor) => Object.groupBy(items, vendor)
 const cartLimit = product => Math.min(20, product.stockQuantity ?? 20)
 const sorted = products => [...products].sort((a, b) => {
@@ -282,10 +282,14 @@ function App() {
   const total = items.reduce((sum, item) => sum + item.quantity * item.price, 0)
   const sellers = [...new Set(products.map(product => product.vendorName))]
     .sort((left, right) => left.localeCompare(right, language))
-  const { inStock, seller } = catalogFilters
+  const { inStock, seller, minPrice, maxPrice } = catalogFilters
   const setCatalogFilter = (key, value) => setCatalogFilters(previous => ({ ...previous, [key]: value }))
+  const min = minPrice === '' ? 0 : Number(minPrice)
+  const max = maxPrice === '' ? Infinity : Number(maxPrice)
+  const invalidPriceRange = min < 0 || max < min
   const query = search.trim().toLocaleLowerCase(language)
   const visible = products.filter(product => {
+    if (invalidPriceRange || product.price < min || product.price > max) return false
     if (inStock && !(product.stockQuantity > 0)) return false
     if (seller && product.vendorName !== seller) return false
     if (filter !== 'All products' && product.category !== filter) return false
@@ -457,7 +461,7 @@ function App() {
                 <option value="price-low">{t('Price: low to high')}</option>
                 <option value="price-high">{t('Price: high to low')}</option>
               </select></label>
-              {(search || filter !== 'All products' || catalogSort !== 'featured' || inStock || seller) &&
+              {(search || filter !== 'All products' || catalogSort !== 'featured' || inStock || seller || minPrice !== '' || maxPrice !== '') &&
                 <button className="text-button" type="button" onClick={() => {
                   setSearch(''); setFilter('All products'); setCatalogSort('featured'); setCatalogFilters(emptyCatalogFilters)
                 }}>{t('Reset filters')}</button>}
@@ -473,8 +477,18 @@ function App() {
               {seller && !sellers.includes(seller) && <option value={seller}>{seller}</option>}
               {sellers.map(name => <option key={name} value={name}>{name}</option>)}
             </select></label>
+            <fieldset>
+              <legend>{t('Price range (OMR)')}</legend>
+              <input type="number" aria-label={t('Minimum price')} placeholder={t('Min')} value={minPrice}
+                min="0" step="0.001" aria-invalid={invalidPriceRange} aria-describedby={invalidPriceRange ? 'catalog-price-error' : undefined}
+                onChange={event => setCatalogFilter('minPrice', event.target.value)} />
+              <input type="number" aria-label={t('Maximum price')} placeholder={t('Max')} value={maxPrice}
+                min="0" step="0.001" aria-invalid={invalidPriceRange} aria-describedby={invalidPriceRange ? 'catalog-price-error' : undefined}
+                onChange={event => setCatalogFilter('maxPrice', event.target.value)} />
+            </fieldset>
           </div>
-          {!catalogLoading && visible.length === 0 && <p className="muted">{t('No products found.')}</p>}
+          {invalidPriceRange && <p id="catalog-price-error" className="error" role="alert">{t('Enter a valid price range from lowest to highest.')}</p>}
+          {!catalogLoading && !invalidPriceRange && visible.length === 0 && <p className="muted">{t('No products found.')}</p>}
           <div className="grid">{visible.map(productText).map(product => {
             const soldOut = product.stockQuantity === 0
             const atLimit = (cart[product.sku] ?? 0) >= cartLimit(product)

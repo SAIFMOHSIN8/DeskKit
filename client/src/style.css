@@ -145,12 +145,18 @@
   margin-bottom: 16px;
 }
 
-.catalog-filter-options label { font-size: .85rem; font-weight: 650; }
+.catalog-filter-options label,
+.catalog-filter-options legend { font-size: .85rem; font-weight: 650; }
 .catalog-filter-options label { display: grid; gap: 4px; min-width: 0; }
 .catalog-filter-options .stock-filter { display: flex; align-items: center; gap: 7px; min-height: 40px; }
 .stock-filter input { margin: 0; accent-color: var(--accent-line); }
-.catalog-filter-options select { width: min(208px, 100%); min-height: 40px; padding: .45rem .6rem; }
-
+.catalog-filter-options fieldset { display: flex; gap: 8px; border: 0; margin: 0; padding: 0; }
+.catalog-filter-options legend { padding: 0 0 4px; }
+.catalog-filter-options select,
+.catalog-filter-options input[type="number"] { min-height: 40px; padding: .45rem .6rem; }
+.catalog-filter-options select { width: min(208px, 100%); }
+.catalog-filter-options input[type="number"] { width: 6.5rem; }
+.catalog-filter-options [aria-invalid="true"] { border-color: var(--error); }
 :root[data-theme="dark"] input::placeholder,
 :root[data-theme="dark"] textarea::placeholder {
   color: var(--muted);
