@@ -19,23 +19,35 @@
 .shell{width:min(1200px,calc(100% - 64px));margin-inline:auto}header{border-bottom:1px solid var(--line);background:var(--paper)}.header{display:flex;align-items:center;justify-content:space-between;min-height:74px;gap:12px}.brand{display:inline-flex;align-items:center;gap:.35rem;font-size:24px;font-weight:800;letter-spacing:-.075em}.mark{display:grid;place-items:center;background:var(--accent);color:white;border-radius:7px;width:29px;height:29px;font-size:17px;margin-right:3px;letter-spacing:0}.brand-dot{color:var(--brass);margin-left:-.24rem}.header nav,.seller-actions{display:flex;align-items:center;gap:20px;font-size:.9rem;font-weight:650}.cart-link{display:flex;gap:10px;align-items:center;border:1px solid var(--line);padding:8px 12px;border-radius:7px}.cart-link span{min-width:20px;text-align:center;background:var(--brass-soft);color:var(--brass);border-radius:5px;padding:2px 4px}
 
 .hero {
-  padding-block: clamp(28px, 4vw, 48px);
+  display: grid;
+  grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
+  align-items: end;
+  gap: 12px clamp(24px, 5vw, 72px);
+  padding-block: clamp(22px, 3vw, 40px);
   border-bottom: 1px solid var(--line);
 }
 
 .hero h1 {
-  font-size: clamp(36px, 5vw, 64px);
-  font-weight: 760;
-  letter-spacing: -.055em;
-  line-height: 1.05;
-  text-wrap: balance;
+  font-size: clamp(40px, 6vw, 84px);
+  font-weight: 800;
+  letter-spacing: -.065em;
+  line-height: .99;
+}
+
+.hero h1 span {
+  display: block;
+  color: var(--accent);
 }
 
 .hero p {
-  max-width: 56ch;
-  margin-block: 12px 18px;
+  max-width: 38ch;
+  font-size: clamp(1rem, 1.5vw, 1.25rem);
   color: var(--muted);
   line-height: 1.5;
+}
+
+@media (max-width: 680px) {
+  .hero { grid-template-columns: 1fr; }
 }
 
 .primary{border:0;background:var(--accent);color:white;padding:13px 16px;border-radius:6px;display:inline-flex;justify-content:center;align-items:center;gap:12px;font-size:.92rem;font-weight:700}.primary:hover{background:var(--accent-hover)}.wide{width:100%}

@@ -398,9 +398,8 @@ function App() {
     <main className="shell">
       {page === 'shop' && <>
         <section className="hero">
-          <h1>{t('Better gear for your desk.')}</h1>
+          <h1>{t('Better gear for')}{' '}<span>{t('your desk.')}</span></h1>
           <p>{t('Monitors, mechanical keyboards and everyday desk essentials from independent sellers.')}</p>
-          <a href="#catalog" onClick={event => { event.preventDefault(); document.getElementById('catalog').scrollIntoView({ behavior: 'smooth' }) }} className="primary">{t('Shop the catalog')} <span aria-hidden="true">↓</span></a>
         </section>
         {preview && <p className="preview" role="status">{t('Catalog preview. Connect the DeskKit server to place an order.')}</p>}
         <section id="catalog" className="catalog">
