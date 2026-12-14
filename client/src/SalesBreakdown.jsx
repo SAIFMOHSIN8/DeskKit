@@ -11,9 +11,9 @@ const metrics = [
 ]
 const productPreviewSize = 8
 
-export default function SalesBreakdown({ report, products, productText, language, money, t }) {
-  const [grouping, setGrouping] = useState('byMonth')
-  const [metric, setMetric] = useState('orderValue')
+export default function SalesBreakdown({
+  report, products, productText, language, money, t, grouping, setGrouping, metric, setMetric,
+}) {
   const [showAllProducts, setShowAllProducts] = useState(false)
   const number = new Intl.NumberFormat(language + '-OM')
   const monthFormat = new Intl.DateTimeFormat(language + '-OM', {

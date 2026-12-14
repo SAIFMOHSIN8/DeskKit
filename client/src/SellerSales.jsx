@@ -10,6 +10,8 @@ export default function SellerSales({ api, language, money, productText, product
   const [report, setReport] = useState(null)
   const [status, setStatus] = useState('loading')
   const [error, setError] = useState('')
+  const [grouping, setGrouping] = useState('byMonth')
+  const [metric, setMetric] = useState('orderValue')
   const dateFormat = new Intl.DateTimeFormat(language + '-OM', { dateStyle: 'medium', timeZone: 'Asia/Muscat' })
   const numberFormat = new Intl.NumberFormat(language + '-OM')
 
@@ -74,7 +76,8 @@ export default function SellerSales({ api, language, money, productText, product
         <div className="panel"><dt>{t('Units ordered')}</dt><dd>{numberFormat.format(report.unitsOrdered)}</dd></div>
         <div className="panel"><dt>{t('Order value')}</dt><dd><bdi>{money(report.orderValue)}</bdi></dd></div>
       </dl>
-      <SalesBreakdown report={report} products={products} productText={productText} language={language} money={money} t={t} />
+      <SalesBreakdown report={report} products={products} productText={productText} language={language}
+        money={money} t={t} grouping={grouping} setGrouping={setGrouping} metric={metric} setMetric={setMetric} />
       <section className="panel sales-lines" aria-labelledby="sales-lines-title" aria-busy={status === 'loading'}>
         <h2 id="sales-lines-title">{t('Order lines')}</h2>
         {report.lines.length === 0 ? <p className="muted">{t('No orders match these filters.')}</p> :
