@@ -249,6 +249,7 @@
 
 .compare-toggle[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent-line); }
 .catalog .compare-toggle { align-self: start; margin-top: 9px; }
+.product-purchase-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 
 .comparison-bar,
 .comparison-heading {

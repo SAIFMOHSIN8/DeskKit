@@ -10,7 +10,7 @@ export function ProductImage({ product, category = product.category, loading = '
 
 export default function ProductDetails({
   product, products, productText, t, money, language, api, preview, quantityInCart, limit, onAdd,
-  normalizePhone, phonePrefix,
+  normalizePhone, phonePrefix, compareControl,
 }) {
   const [details, setDetails] = useState(null)
   const [failed, setFailed] = useState(false)
@@ -78,9 +78,12 @@ export default function ProductDetails({
         <p>{t('Sold by')} <bdi>{product.vendorName}</bdi></p>
         <bdi className="product-price">{money(product.price)}</bdi>
         <span className={soldOut ? 'stock-status stock-unavailable' : 'stock-status'}>{t(availability)}</span>
-        <button className="primary" type="button" onClick={onAdd} disabled={quantityInCart >= limit}>
-          {t(soldOut ? 'Out of stock' : quantityInCart >= limit ? 'Limit reached' : 'Add to cart')}
-        </button>
+        <div className="product-purchase-actions">
+          <button className="primary" type="button" onClick={onAdd} disabled={quantityInCart >= limit}>
+            {t(soldOut ? 'Out of stock' : quantityInCart >= limit ? 'Limit reached' : 'Add to cart')}
+          </button>
+          {compareControl}
+        </div>
         <p className="product-description" dir="auto">{product.description}</p>
       </div>
     </div>

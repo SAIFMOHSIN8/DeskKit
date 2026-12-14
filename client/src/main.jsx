@@ -539,9 +539,11 @@ function App() {
       </>}
       {viewingProduct && <section className="inner product-page">
         <a className="back" href="#">{backArrow} {t('Back to products')}</a>
+        <ComparisonBar products={comparison} onClear={clearComparison} t={t} />
         {selectedProduct ? <ProductDetails key={selectedProduct.id} product={productText(selectedProduct)}
           products={products} productText={productText} t={t} money={money} language={language} api={api} preview={preview}
           normalizePhone={normalizePhone} phonePrefix={phonePrefix}
+          compareControl={<CompareToggle product={productText(selectedProduct)} selected={comparison} onToggle={toggleComparison} t={t} />}
           quantityInCart={cart[selectedProduct.sku] ?? 0} limit={cartLimit(selectedProduct)}
           onAdd={() => { changeQuantity(selectedProduct, 1); setNotice('Added to cart') }} /> :
           <h1>{t(catalogLoading ? 'Loading products…' : 'Product unavailable.')}</h1>}
