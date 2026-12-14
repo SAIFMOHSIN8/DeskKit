@@ -1,5 +1,7 @@
 import seed from '../../shared/catalog.json'
 
+const seedBySku = new Map(seed.map(product => [product.sku, product]))
+
 export const arabic = {
   'Website language': 'لغة الموقع',
   'Dark mode': 'الوضع الداكن',
@@ -258,12 +260,13 @@ const catalog = {
 }
 
 export function localizeProduct(product, language) {
-  const translation = language === 'ar' && catalog[product.sku]
-  if (!translation) return product
-  const original = seed.find(row => row.sku === product.sku)
+  if (language !== 'ar') return product
+  const original = seedBySku.get(product.sku)
+  if (!original) return product
+  const [name, description] = catalog[product.sku] ?? [original.nameArabic, original.descriptionArabic]
   return {
     ...product,
-    name: product.name === original?.name ? translation[0] : product.name,
-    description: product.description === original?.description ? translation[1] : product.description,
+    name: name && product.name === original.name ? name : product.name,
+    description: description && product.description === original.description ? description : product.description,
   }
 }
