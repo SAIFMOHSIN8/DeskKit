@@ -30,7 +30,7 @@ export function ComparisonBar({ products, onClear, t }) {
   </aside>
 }
 
-export default function ProductComparison({ products, money, t, productText, onRemove, onClear, loading }) {
+export default function ProductComparison({ products, cart, cartLimit, money, t, productText, onRemove, onAdd, onClear, loading }) {
   if (loading) return <p role="status">{t('Loading products…')}</p>
   if (!products.length) return <p className="muted">{t('Select two or three products from the same category to compare.')}</p>
 
@@ -70,6 +70,14 @@ export default function ProductComparison({ products, money, t, productText, onR
             <th scope="row">{t(label)}</th>
             {listings.map((item, index) => <td key={item.sku}>{render(item, index)}</td>)}
           </tr>)}
+          <tr>
+            <th scope="row">{t('Cart')}</th>
+            {listings.map(item => <td key={item.sku}>
+              <button className="primary" type="button" disabled={(cart[item.sku] ?? 0) >= cartLimit(item)}
+                onClick={() => onAdd(item.raw)}>{t(item.stockQuantity === 0 ? 'Out of stock' :
+                  (cart[item.sku] ?? 0) >= cartLimit(item) ? 'Limit reached' : 'Add to cart')}</button>
+            </td>)}
+          </tr>
         </tbody>
       </table>
     </div>

@@ -549,8 +549,9 @@ function App() {
       {page === 'compare' && <section className="inner">
         <a className="back" href="#">{backArrow} {t('Back to products')}</a>
         <h1>{t('Compare products')}</h1>
-        <ProductComparison products={comparison} money={money} t={t}
-          productText={productText} loading={catalogLoading} onRemove={toggleComparison} onClear={clearComparison} />
+        <ProductComparison products={comparison} cart={cart} cartLimit={cartLimit} money={money} t={t}
+          productText={productText} loading={catalogLoading} onRemove={toggleComparison} onClear={clearComparison}
+          onAdd={product => { changeQuantity(product, 1); setNotice('Added to cart') }} />
       </section>}
       {page === 'cart' && <section className="inner"><a className="back" href="#">{backArrow} {t('Continue shopping')}</a><h1>{t('Your cart')}</h1>
         {items.length ? <div className="columns">{orderItems}{summary}</div> : <p>{t('Your cart is empty.')} <a href="#">{t('Browse the catalog')}</a>.</p>}</section>}

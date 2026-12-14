@@ -308,6 +308,7 @@
 .comparison-table thead a { display: grid; gap: 7px; }
 .comparison-table .product-image { border-radius: 4px; }
 .comparison-table td p { max-width: 42ch; line-height: 1.5; }
+.comparison-table td button { width: 100%; }
 
 @media (max-width: 570px) {
   .comparison-table th,
