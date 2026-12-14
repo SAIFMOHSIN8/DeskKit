@@ -98,6 +98,31 @@ test('stock updates, competing orders, rollback, and cancellation', {
   const denied = await request(cancellationPath, { method: 'PUT', cookie })
   assert.equal(denied.status, 403)
 
+  await t.test('sales breakdowns follow product filters and include all matching pages', async () => {
+    const path = `vendors/sales?productId=${lastUnit.id}`
+    const sales = await request(path, { cookie })
+    assert.equal(sales.status, 200)
+    assert.equal(sales.result.ordersReceived, 1)
+    assert.equal(sales.result.lines.length, 1)
+    const amounts = { unitsOrdered: 1, orderValue: 1 }
+    assert.deepEqual(sales.result.byProduct, [{
+      productId: lastUnit.id, name: lastUnit.name, category: 'Mice', ...amounts,
+    }])
+    assert.deepEqual(sales.result.byCategory, [{ category: 'Mice', ...amounts }])
+    const dateParts = new Intl.DateTimeFormat('en', {
+      timeZone: 'Asia/Muscat', year: 'numeric', month: 'numeric',
+    }).formatToParts(new Date(sales.result.lines[0].placedAt))
+    const part = type => Number(dateParts.find(entry => entry.type === type).value)
+    assert.deepEqual(sales.result.byMonth, [{ year: part('year'), month: part('month'), ...amounts }])
+
+    const next = await request(path + '&page=2', { cookie })
+    assert.equal(next.status, 200)
+    assert.deepEqual(next.result.lines, [])
+    for (const key of ['byProduct', 'byCategory', 'byMonth']) {
+      assert.deepEqual(next.result[key], sales.result[key])
+    }
+  })
+
   await t.test('product reviews verify purchases and keep order details private', async () => {
     const detailsPath = `products/${lastUnit.id}/details`
     const before = await request(detailsPath)
