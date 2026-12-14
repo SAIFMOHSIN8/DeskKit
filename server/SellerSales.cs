@@ -46,6 +46,32 @@ internal static class SellerSales
             OrderValue = group.Sum(line => line.Quantity * line.UnitPrice),
         }).SingleOrDefaultAsync(cancellationToken);
         var ordersReceived = await sales.Select(line => line.OrderId).Distinct().CountAsync(cancellationToken);
+        var byProduct = await (
+            from line in sales
+            join product in db.Products.AsNoTracking().Where(row => row.VendorId == vendorId)
+                on line.ProductId equals product.Id into products
+            from product in products.DefaultIfEmpty()
+            group line by new
+            {
+                line.ProductId,
+                Name = product == null ? line.ProductName : product.Name,
+                Category = product == null ? null : product.Category,
+            } into productSales
+            select new
+            {
+                productSales.Key.ProductId,
+                productSales.Key.Name,
+                productSales.Key.Category,
+                UnitsOrdered = productSales.Sum(line => (long)line.Quantity),
+                OrderValue = productSales.Sum(line => line.Quantity * line.UnitPrice),
+            }
+        ).ToListAsync(cancellationToken);
+        var byCategory = byProduct.GroupBy(product => product.Category).Select(category => new
+        {
+            Category = category.Key,
+            UnitsOrdered = category.Sum(product => product.UnitsOrdered),
+            OrderValue = category.Sum(product => product.OrderValue),
+        });
         var currentPage = page ?? 1;
 
         var lines = await sales.OrderByDescending(line => line.PlacedAt).ThenByDescending(line => line.Id)
@@ -57,6 +83,8 @@ internal static class SellerSales
             orderValue = totals?.OrderValue ?? 0m,
             lineCount = totals?.LineCount ?? 0,
             pageSize = PageSize,
+            byProduct,
+            byCategory,
             lines = lines.Select(line => new
             {
                 line.Id,
