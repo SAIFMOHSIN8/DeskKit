@@ -46,6 +46,7 @@ builder.Services.AddRateLimiter(options =>
     LimitRequests(options, "seller-login", 12, TimeSpan.FromMinutes(1));
     LimitRequests(options, "seller-registration", 8, TimeSpan.FromMinutes(10));
     LimitRequests(options, "guest-checkout", 20, TimeSpan.FromMinutes(1));
+    LimitRequests(options, "product-review", 8, TimeSpan.FromMinutes(10));
 });
 
 var app = builder.Build();
@@ -68,6 +69,7 @@ var api = app.MapGroup("/api");
 CheckoutAccounts.MapCheckoutAccounts(api, googleConfigured);
 ThawaniCheckout.MapEndpoints(api);
 WhatsAppCheckout.MapEndpoints(api);
+ProductReviews.MapEndpoints(api);
 api.MapGet("/product-photos/{id:guid}", async (Guid id, HttpContext context, StoreDb db) =>
 {
     var photo = await db.ProductPhotos.AsNoTracking().SingleOrDefaultAsync(item => item.Id == id);

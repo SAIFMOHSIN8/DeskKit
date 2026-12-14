@@ -68,6 +68,7 @@ public sealed class StoreDb(DbContextOptions<StoreDb> options) : IdentityDbConte
 {
     public DbSet<Product> Products => Set<Product>();
     public DbSet<ProductPhoto> ProductPhotos => Set<ProductPhoto>();
+    public DbSet<ProductReview> ProductReviews => Set<ProductReview>();
     public DbSet<Order> Orders => Set<Order>();
     public DbSet<OrderItem> OrderItems => Set<OrderItem>();
 
@@ -117,6 +118,19 @@ public sealed class StoreDb(DbContextOptions<StoreDb> options) : IdentityDbConte
             ALTER TABLE dbo.Orders ADD GovernorateId nvarchar(40) NULL;
         IF COL_LENGTH(N'dbo.Orders', N'WilayatId') IS NULL
             ALTER TABLE dbo.Orders ADD WilayatId nvarchar(40) NULL;
+        IF OBJECT_ID(N'dbo.ProductReviews', N'U') IS NULL
+        BEGIN
+            CREATE TABLE dbo.ProductReviews (
+                Id int IDENTITY(1,1) NOT NULL PRIMARY KEY,
+                ProductId int NOT NULL REFERENCES dbo.Products(Id),
+                OrderId int NOT NULL REFERENCES dbo.Orders(Id),
+                Rating int NOT NULL CONSTRAINT CK_ProductReviews_Rating CHECK (Rating BETWEEN 1 AND 5),
+                Comment nvarchar(1000) NOT NULL,
+                PublishedAt datetimeoffset NOT NULL
+            );
+            CREATE UNIQUE INDEX IX_ProductReviews_ProductId_OrderId ON dbo.ProductReviews(ProductId, OrderId);
+            CREATE INDEX IX_ProductReviews_OrderId ON dbo.ProductReviews(OrderId);
+        END;
         COMMIT TRANSACTION;
         """);
 
@@ -131,6 +145,14 @@ public sealed class StoreDb(DbContextOptions<StoreDb> options) : IdentityDbConte
         model.Entity<Product>().Property(product => product.StockQuantity).IsConcurrencyToken();
         model.Entity<Product>().HasIndex(product => product.Sku).IsUnique();
         model.Entity<ProductPhoto>().Property(photo => photo.ContentType).HasMaxLength(32);
+        model.Entity<ProductReview>(review =>
+        {
+            review.Property(item => item.Comment).HasMaxLength(1000);
+            review.HasIndex(item => new { item.ProductId, item.OrderId }).IsUnique();
+            review.HasOne<Product>().WithMany().HasForeignKey(item => item.ProductId).OnDelete(DeleteBehavior.NoAction);
+            review.HasOne<Order>().WithMany().HasForeignKey(item => item.OrderId).OnDelete(DeleteBehavior.NoAction);
+            review.ToTable(table => table.HasCheckConstraint("CK_ProductReviews_Rating", "[Rating] BETWEEN 1 AND 5"));
+        });
         model.Entity<Order>().Property(order => order.GovernorateId).HasMaxLength(40);
         model.Entity<Order>().Property(order => order.WilayatId).HasMaxLength(40);
         model.Entity<Order>().Property(order => order.CustomerGoogleId).HasMaxLength(255);
