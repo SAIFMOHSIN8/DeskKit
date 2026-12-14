@@ -4,6 +4,7 @@ using Microsoft.EntityFrameworkCore;
 internal static class SellerSales
 {
     private const int PageSize = 50;
+    private const string OmanTimeZone = "Arabian Standard Time";
     private static readonly TimeSpan OmanOffset = TimeSpan.FromHours(4);
 
     public static async Task<IResult> List(
@@ -72,6 +73,19 @@ internal static class SellerSales
             UnitsOrdered = category.Sum(product => product.UnitsOrdered),
             OrderValue = category.Sum(product => product.OrderValue),
         });
+        var byMonth = await (
+            from line in sales
+            let localDate = EF.Functions.AtTimeZone(line.PlacedAt, OmanTimeZone)
+            group line by new { localDate.Year, localDate.Month } into month
+            orderby month.Key.Year, month.Key.Month
+            select new
+            {
+                month.Key.Year,
+                month.Key.Month,
+                UnitsOrdered = month.Sum(line => (long)line.Quantity),
+                OrderValue = month.Sum(line => line.Quantity * line.UnitPrice),
+            }
+        ).ToListAsync(cancellationToken);
         var currentPage = page ?? 1;
 
         var lines = await sales.OrderByDescending(line => line.PlacedAt).ThenByDescending(line => line.Id)
@@ -85,6 +99,7 @@ internal static class SellerSales
             pageSize = PageSize,
             byProduct,
             byCategory,
+            byMonth,
             lines = lines.Select(line => new
             {
                 line.Id,
