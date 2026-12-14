@@ -98,6 +98,34 @@ test('stock updates, competing orders, rollback, and cancellation', {
   const denied = await request(cancellationPath, { method: 'PUT', cookie })
   assert.equal(denied.status, 403)
 
+  await t.test('product reviews verify purchases and keep order details private', async () => {
+    const detailsPath = `products/${lastUnit.id}/details`
+    const before = await request(detailsPath)
+    assert.equal(before.status, 200)
+    assert.deepEqual(before.result.reviews, [])
+    assert.deepEqual(before.result.relatedProductIds.sort((a, b) => a - b), [available.id, soldOut.id])
+
+    const review = { orderNumber: orderId, phone: '+96800000000', rating: 5, comment: 'Works well.' }
+    const submitReview = (product, body = review) => request(`products/${product.id}/reviews`, { method: 'POST', body })
+    assert.equal((await submitReview(lastUnit, { ...review, rating: 6 })).status, 400)
+    assert.equal((await submitReview(lastUnit, { ...review, phone: '+96899999999' })).status, 400)
+    assert.equal((await submitReview(available)).status, 400)
+
+    const submitted = await Promise.all([submitReview(lastUnit), submitReview(lastUnit)])
+    assert.deepEqual(submitted.map(response => response.status).sort(), [200, 409])
+    const after = await request(detailsPath)
+    assert.equal(after.result.reviews.length, 1)
+    const [published] = after.result.reviews
+    assert.deepEqual(Object.keys(published).sort(), ['comment', 'id', 'publishedAt', 'rating'])
+    assert.equal(published.comment, review.comment)
+    assert.equal(published.rating, review.rating)
+
+    const hidden = await request(`vendors/products/${soldOut.id}/visibility`, { method: 'PUT', cookie, body: { isHidden: true } })
+    assert.equal(hidden.status, 200)
+    assert.deepEqual((await request(detailsPath)).result.relatedProductIds, [available.id])
+    assert.equal((await request(`products/${soldOut.id}/details`)).status, 404)
+  })
+
   await t.test('a cancellation restores the reserved unit once', {
     skip: !operatorCookie && 'Supply the configured test operator session to exercise cancellation.',
   }, async () => {

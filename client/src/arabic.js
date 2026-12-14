@@ -32,6 +32,7 @@ export const arabic = {
   'More from': 'المزيد من',
   'Try again': 'حاول مجددًا',
   'Write a review': 'اكتب تقييمًا',
+  'Order number': 'رقم الطلب',
   'Use your order number and checkout phone. Only your rating and review will be public.': 'أدخل رقم الطلب ورقم الهاتف المستخدم عند الشراء. سيظهر تقييمك وتعليقك فقط للعامة.',
   'Checkout phone': 'رقم الهاتف المستخدم في الطلب',
   Rating: 'التقييم',
