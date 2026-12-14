@@ -22,6 +22,8 @@ export const arabic = {
   'Reset filters': 'إعادة ضبط الفلاتر',
   'Catalog filters': 'فلاتر المنتجات',
   'In stock only': 'المتوفر فقط',
+  Seller: 'البائع',
+  'All sellers': 'جميع البائعين',
   'Loading products…': 'جارٍ تحميل المنتجات…',
   '{count} product': 'المنتجات: {count}',
   '{count} products': 'المنتجات: {count}',

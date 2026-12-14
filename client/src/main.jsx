@@ -11,7 +11,7 @@ import { deliveryLocationText, downloadReceipt } from './receiptPdf.js'
 import './style.css'
 
 const categories = ['Monitors', 'Keyboards', 'Mice', 'Desk Accessories', 'Connectivity']
-const emptyCatalogFilters = { inStock: false }
+const emptyCatalogFilters = { inStock: false, seller: '' }
 const group = (items, vendor) => Object.groupBy(items, vendor)
 const cartLimit = product => Math.min(20, product.stockQuantity ?? 20)
 const sorted = products => [...products].sort((a, b) => {
@@ -280,11 +280,14 @@ function App() {
   const stockWarning = item => item.stockQuantity === 0 ? t('Out of stock') : availableQuantity(item.stockQuantity)
   const count = items.reduce((sum, item) => sum + item.quantity, 0)
   const total = items.reduce((sum, item) => sum + item.quantity * item.price, 0)
-  const { inStock } = catalogFilters
+  const sellers = [...new Set(products.map(product => product.vendorName))]
+    .sort((left, right) => left.localeCompare(right, language))
+  const { inStock, seller } = catalogFilters
   const setCatalogFilter = (key, value) => setCatalogFilters(previous => ({ ...previous, [key]: value }))
   const query = search.trim().toLocaleLowerCase(language)
   const visible = products.filter(product => {
     if (inStock && !(product.stockQuantity > 0)) return false
+    if (seller && product.vendorName !== seller) return false
     if (filter !== 'All products' && product.category !== filter) return false
     if (!query) return true
     const localized = productText(product)
@@ -454,7 +457,7 @@ function App() {
                 <option value="price-low">{t('Price: low to high')}</option>
                 <option value="price-high">{t('Price: high to low')}</option>
               </select></label>
-              {(search || filter !== 'All products' || catalogSort !== 'featured' || inStock) &&
+              {(search || filter !== 'All products' || catalogSort !== 'featured' || inStock || seller) &&
                 <button className="text-button" type="button" onClick={() => {
                   setSearch(''); setFilter('All products'); setCatalogSort('featured'); setCatalogFilters(emptyCatalogFilters)
                 }}>{t('Reset filters')}</button>}
@@ -465,6 +468,11 @@ function App() {
           <div className="catalog-filter-options" role="group" aria-label={t('Catalog filters')}>
             <label className="stock-filter"><input type="checkbox" checked={inStock}
               onChange={event => setCatalogFilter('inStock', event.target.checked)} />{t('In stock only')}</label>
+            <label>{t('Seller')}<select value={seller} onChange={event => setCatalogFilter('seller', event.target.value)}>
+              <option value="">{t('All sellers')}</option>
+              {seller && !sellers.includes(seller) && <option value={seller}>{seller}</option>}
+              {sellers.map(name => <option key={name} value={name}>{name}</option>)}
+            </select></label>
           </div>
           {!catalogLoading && visible.length === 0 && <p className="muted">{t('No products found.')}</p>}
           <div className="grid">{visible.map(productText).map(product => {
